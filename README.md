@@ -76,7 +76,7 @@ P1 sustenta a regra inicial; P2, P3 e P5 sustentam os controles acrescentados na
 | **P2** | O endereço IP ajuda a reconhecer compras coordenadas sem confundir compradores diferentes. | O revendedor muda de rede ou usa VPN; compradores legítimos compartilham uma rede doméstica ou pública. | Compras relacionadas podem passar despercebidas, enquanto compras legítimas podem ser sinalizadas. |
 | **P3** | Verificar a identidade de cada comprador impede que uma pessoa concentre os ingressos. | O revendedor recruta pessoas reais para comprar até quatro ingressos cada uma e repassá-los depois. | As identidades são distintas e válidas, mas os ingressos continuam concentrados pelo mesmo interessado. |
 | **P4** | As respostas informam o resultado da compra sem expor os critérios internos de detecção. | Mensagens diferentes permitem comparar tentativas e inferir quais sinais provocaram retenções ou recusas. | O revendedor aprende como contornar os controles com menos tentativas. |
-| **P5** | A titularidade nominal e as restrições de transferência impedem o repasse para revenda. | O revendedor usa transferências permitidas ou coordena a compra já em nome do destinatário final. | Ingressos válidos ainda podem ser revendidos, reduzindo a confiança no controle nominal. |
+| **P5** | O vínculo do ingresso ao aplicativo do titular e a transferência oficial dão à plataforma controle suficiente para conter o repasse para revenda. | Um repasse permitido pela plataforma pode estar associado a um acordo externo, ou a compra pode ser coordenada já em nome do destinatário final. | A plataforma consegue acompanhar a troca oficial de titularidade, mas o ingresso ainda pode ser negociado fora dela. |
 
 > - **Regra inicial:** até quatro ingressos por conta no evento analisado.
 > - **Sinais possíveis:** conta, horário, quantidade, IP e, se exigida, identidade verificada.
@@ -117,7 +117,7 @@ As estratégias são alternativas simultâneas para uma única janela de venda; 
 | Defensor | D1 | Limite por conta | Aplica apenas o limite de quatro ingressos por conta. |
 | Defensor | D2 | Limite e correlação por IP | Correlaciona contas pelo IP e retém compras suspeitas para revisão. |
 | Defensor | D3 | Identidade verificada | Exige identidade verificada para comprar ingressos do evento. |
-| Defensor | D4 | Ingressos nominais | Além da identidade, vincula o ingresso ao titular, restringe transferências e prevê conferência na entrada. |
+| Defensor | D4 | Ingressos nominais | Além da identidade, vincula o ingresso digital ao aplicativo do titular. O QR code é disponibilizado perto do evento, muda periodicamente e é conferido na entrada. A transferência oficial muda a titularidade e pode ser limitada e registrada pela plataforma. |
 
 ### 2.3 Utilidades
 
@@ -128,8 +128,10 @@ Os payoffs são ordinais, de 0 a 10: servem para comparar preferências, não re
 - **A1:** rende pouco ao revendedor (no máximo quatro ingressos), mas não custa nada nem gera atrito adicional.
 - **A2:** é lucrativa contra D1 e barata, mas é contida por D2, D3 e D4.
 - **A3:** custa mais que A2 (gestão de redes distintas), escapa da correlação por IP, mas não das defesas baseadas em identidade ou titularidade.
-- **A4:** tem custo de recrutamento e repasse. Pode contornar D1, D2 e D3 por meio de pessoas com identidades válidas, mas perde valor sob D4, que dificulta a transferência.
-- **D2:** cria atrito moderado, pois compras legítimas em redes compartilhadas também podem ser retidas. D3 e D4 elevam o atrito com verificações, restrições de transferência e conferência na entrada; D4 é a defesa mais custosa para compradores legítimos.
+- **A4:** tem custo de recrutamento e repasse. Intermediários com identidades válidas conseguem comprar sob D1, D2 e D3. Sob D4, o repasse de um ingresso já emitido depende da transferência oficial, o que reduz seu retorno esperado.
+- **D2:** cria atrito moderado, pois compras legítimas em redes compartilhadas também podem ser retidas.
+- **D3:** exige tempo e dados de todos os compradores. Contra A4, o intermediário pode cumprir a verificação com a própria identidade, enquanto o comprador legítimo sofre o atrito adicional no checkout.
+- **D4:** acrescenta a dependência do aplicativo perto do evento, restrições à transferência e conferência na entrada. É a defesa mais custosa para compradores legítimos no modelo.
 
 ### 2.4 Matriz de payoffs
 
@@ -143,6 +145,8 @@ Cada célula traz **(revendedor, defensor)**. O valor do revendedor em negrito i
 | **A4** Intermediários reais | (5, 3) | (5, 2) | (**5**, 2) | (**2**, **4**) |
 
 **Justificativa dos resultados.** A1 rende 1 ao revendedor em qualquer coluna por limitar a compra à cota. A2 rende 8 sob D1, mas cai para 1 ou 0 quando as contas são retidas ou a identidade é exigida. A3 rende menos que A2 contra D1 (7) por custar mais, mantém retorno 6 contra D2 porque redes distintas reduzem a eficácia da correlação, e cai para 1 ou 0 sob D3 e D4. A4 rende 5 contra D1–D3 porque os intermediários têm identidades válidas, mas o custo de recrutamento reduz o retorno; sob D4, o retorno cai para 2 devido à dificuldade de repasse.
+
+As células (A4, D2) e (A4, D3) têm o mesmo resultado ilustrativo, (5, 2). Nesse cenário, pedir a identidade no checkout acrescenta atrito para quem compra legitimamente e pouco muda para o intermediário, que pode concluir a verificação. D4 atua no uso e no repasse do ingresso: a liberação tardia e a rotação do QR code dificultam o uso de uma cópia estática, e a transferência oficial altera o titular autorizado a apresentar o ingresso.
 
 Os payoffs do defensor refletem tanto a parcela de ingressos que permanece acessível a compradores legítimos quanto o atrito dos controles. Por isso, D1 recebe 8 contra A1, mas apenas 2–3 contra estratégias que concentram ingressos; D2 recebe 7 contra A1–A2 e menos contra estratégias que escapam à correlação ou usam intermediários; D3 recebe 5 contra A1–A3 e 2 contra A4; D4 recebe 4 em todas as linhas, representando a contenção adicional da revenda compensada pelo maior custo e atrito para compradores legítimos. Os números são ordinais e ilustrativos, não medições empíricas.
 
@@ -200,7 +204,7 @@ As rodadas partem do limite inicial de quatro ingressos por conta. Em cada uma, 
 | **1 — Limite por conta** | O revendedor tenta comprar mais de quatro ingressos para o mesmo evento usando uma conta. | A plataforma aplica o limite de quatro ingressos por conta e recusa o excedente. | Para o revendedor, a recusa confirma a aplicação da cota por conta, inclusive com compras anteriores. Para o defensor, fica registrada uma tentativa acima do limite. | O revendedor cria ou controla várias contas e compra até quatro ingressos em cada uma. |
 | **2 — Correlação por IP** | O revendedor usa contas diferentes para comprar mais ingressos do mesmo evento. | Ao identificar tentativas vindas do mesmo IP, a plataforma correlaciona as contas e retém temporariamente essas compras para revisão, sem tratar o IP como prova de identidade. | O revendedor percebe as retenções. O defensor observa contas distintas com tentativas próximas no mesmo IP, um indício de coordenação. Compradores legítimos na mesma rede também podem sofrer atrasos. | O revendedor distribui as tentativas por VPN ou por redes diferentes. |
 | **3 — Verificação de identidade** | O revendedor continua as compras por contas e IPs diferentes. | Ao reconhecer que o IP não basta para limitar compras coordenadas, o administrador passa a exigir uma identidade verificada para comprar ingressos desse evento. | O revendedor percebe que mudar de IP não elimina a verificação. O defensor observa documentos repetidos entre contas e os resultados da verificação, mas não identifica toda coordenação. Legítimos gastam tempo e fornecem dados. | O revendedor recruta pessoas reais para comprar em seus próprios nomes e depois repassar os ingressos. |
-| **4 — Ingressos nominais** | O revendedor coordena compras feitas por intermediários com identidades válidas. | A plataforma vincula cada ingresso ao titular identificado, restringe a transferência e prevê a conferência do titular na entrada como controle posterior. | O revendedor observa a dificuldade de repasse. O defensor vê titulares válidos e transferências pela plataforma, sem comprovar quem coordena as compras. Legítimos também enfrentam restrições e demora na entrada. | O revendedor testa as transferências permitidas ou tenta coordenar compras já em nome dos destinatários finais; permanece risco residual. |
+| **4 — Ingressos nominais** | O revendedor coordena compras feitas por intermediários com identidades válidas. | A plataforma vincula o ingresso ao aplicativo do titular. Perto do evento, disponibiliza um QR code que muda periodicamente e é validado na entrada. O repasse do ingresso segue o fluxo oficial de transferência de titularidade. | O revendedor observa que compartilhar uma cópia estática do ingresso tem utilidade limitada. O defensor vê titulares e transferências oficiais. Compradores legítimos passam a depender do aplicativo e das regras de transferência. | O revendedor reavalia o custo da estratégia diante dos limites de transferência. Acordos externos e compras em nome do destinatário final mantêm o risco residual. |
 
 ### 3.2 Diagrama do ciclo adaptativo
 
@@ -269,25 +273,27 @@ Probabilidade e impacto em escala de 1 a 3; risco = probabilidade × impacto. As
 - **AM2:** só surge depois da correlação por IP e exige gerenciar redes para muitas contas; a concentração é a mesma de AM1.
 - **AM3:** recrutar e coordenar pessoas custa caro, mas cada intermediário é indistinguível de um comprador legítimo.
 - **AM4:** toda tentativa já gera uma resposta, sem custo extra; não concentra ingressos sozinha, mas acelera AM1 a AM3.
-- **AM5:** só aparece na rodada 4 e depende de transferências permitidas ou de uma conferência falha na entrada.
+- **AM5:** aparece na rodada 4. Mesmo com o QR code dinâmico e a conferência na entrada, uma transferência permitida pode cumprir um acordo negociado fora da plataforma. A compra também pode ser feita diretamente em nome do destinatário final.
 
 ### 4.5 Resposta à ameaça prioritária (AM1)
 
 **AM1** tem o maior risco (9). AM2 e AM3 são adaptações para manter a concentração depois que a plataforma reage; AM4 facilita o aprendizado dos controles.
 
-1. **Resposta do sistema.** A cota de quatro ingressos passa a ser contada **por titular verificado**, somando as contas do mesmo documento. A verificação é pedida só no checkout deste evento, com reserva temporária do carrinho e expiração após prazo predefinido, para limitar a retenção de estoque sem concluir a compra. O IP é usado apenas para priorizar revisões, sem determinar recusas por si só, e as respostas ficam **uniformes** ("compra em análise" ou "limite do titular atingido"). Como mudança de incentivo, a plataforma oferece **transferência oficial pelo valor de face**, buscando reduzir a margem da revenda por esse canal. O painel acompanha os ingressos por titular, a taxa de compras retidas e a proporção de contestações aceitas, que indica falsos positivos entre os casos contestados. A resposta combina D3 com parte de D4 do modelo estático. Na matriz completa, contra A4, o defensor recebe 2 sob D3 e 4 sob D4: a verificação de identidade isolada não basta para conter intermediários. A transferência oficial busca tornar o repasse menos vantajoso, mas não garante eliminar a revenda fora da plataforma.
+1. **Resposta do sistema.** A cota de quatro ingressos passa a ser contada **por titular verificado**, somando as contas do mesmo documento. A verificação é pedida só no checkout deste evento, com reserva temporária do carrinho e expiração após prazo predefinido, para limitar a retenção de estoque sem concluir a compra. O IP é usado apenas para priorizar revisões, sem determinar recusas por si só, e as respostas ficam **uniformes** ("compra em análise" ou "limite do titular atingido"). O painel acompanha os ingressos por titular, a taxa de compras retidas e a proporção de contestações aceitas, que indica falsos positivos entre os casos contestados.
+
+   Se a concentração persistir via intermediários (AM3), a plataforma pode aplicar D4 como controle posterior à compra. O ingresso fica vinculado ao aplicativo do titular, com QR code rotativo disponibilizado perto do evento. A plataforma pode limitar e registrar as transferências oficiais e oferecê-las pelo valor de face para reduzir o incentivo à revenda por esse canal. A validação na entrada passa a usar o ingresso do titular atual. Nesse cenário, o benefício esperado sobre o repasse deve ser avaliado junto com o atrito para compradores legítimos, especialmente em caso de falha de acesso ao aplicativo ou necessidade legítima de transferência.
 2. **Informação revelada.** O revendedor aprende que a cota passou a ser por pessoa, que o documento é o identificador decisivo e em que momento a verificação ocorre. Com respostas uniformes, não sabe mais qual sinal causou uma retenção, mas ainda vê sua taxa de aprovação.
 3. **Adaptação do adversário.** Pela cadeia de melhores respostas da seção 2.5, o revendedor passa para **AM3**: intermediários reais ou documentos de familiares, cada um com até quatro ingressos. Também pode testar se contas antigas escapam da verificação.
 4. **Efeitos colaterais.** Compradores legítimos fornecem dados pessoais e gastam mais tempo no checkout; quem não tem documento aceito ou enfrenta falha no serviço externo pode perder a compra; grupos com mais de quatro pessoas precisam de outro titular. A plataforma passa a guardar dados sensíveis, com coleta mínima e prazo de retenção definido.
-5. **Risco residual.** AM3 não é bloqueada, porque cada intermediário é um titular válido. O risco se desloca para os intermediários, em coerência com a melhor resposta A4 sob D3 e D4 na seção 2.5. As notas abaixo estimam o efeito das medidas propostas; não são derivadas numericamente dos payoffs. A queda de AM1 não significa eliminação do risco de concentração:
+5. **Risco residual.** A cota por titular contém a concentração por contas ligadas ao mesmo documento, mas cada intermediário ainda pode comprar dentro da própria cota. D4 dificulta o repasse depois da emissão. O controle cobre a titularidade e as transferências registradas, e a plataforma continua sem observar acordos externos. As notas abaixo são estimativas qualitativas da cota por titular e das demais medidas iniciais da seção 4.5. O efeito adicional do QR code rotativo sobre AM3 e AM5 permanece uma hipótese a avaliar.
 
-   | ID | Antes (P × I) | Depois (P × I) | Motivo |
+   | ID | Antes (P × I) | Após a cota por titular e os controles no checkout (P × I) | Motivo |
    | --- | ---: | ---: | --- |
    | **AM1** | 3 × 3 = 9 | 1 × 3 = **3** | Contas do mesmo titular somam na mesma cota. |
    | **AM2** | 2 × 3 = 6 | 1 × 3 = **3** | Mudar de IP não supera a cota por titular; o uso de pessoas distintas é tratado em AM3. |
    | **AM3** | 2 × 3 = 6 | 3 × 3 = **9** | Intermediários viram o caminho mais barato. |
    | **AM4** | 3 × 2 = 6 | 3 × 1 = **3** | Respostas uniformes dão menos pistas. |
-   | **AM5** | 2 × 2 = 4 | 2 × 2 = **4** | Transferências oficiais são limitadas, mas compras em nome do destinatário e acordos externos ainda permitem repasse. |
+   | **AM5** | 2 × 2 = 4 | 2 × 2 = **4** | A cota por titular atua no checkout. Acordos externos e compras em nome do destinatário continuam possíveis. |
 
    A próxima reação do defensor seria buscar padrões entre titulares distintos, como o mesmo meio de pagamento ou transferências para o mesmo destino. Esses sinais também seriam indícios, não provas, e reabririam o ciclo da seção 3.
 6. **O que preservar.** A distribuição justa do estoque, sem buscá-la a qualquer custo: regra pública e previsível (quatro por titular), atrito proporcional ao risco do evento, canal de contestação para compras retidas por engano, coleta mínima de dados e disponibilidade da venda no pico de demanda.
