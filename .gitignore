@@ -1,0 +1,33 @@
+# Credenciais locais
+.env
+.env.*
+!.env.example
+
+# Ambiente virtual e arquivos gerados pelo Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+/build/
+/dist/
+
+# Caches e resultados de ferramentas de desenvolvimento
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Dados e registros locais
+/tmp/
+*.log
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.sqlite*-journal
+*.sqlite*-shm
+*.sqlite*-wal

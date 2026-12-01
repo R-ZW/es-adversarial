@@ -1,0 +1,13 @@
+[project]
+name = "es-adversarial"
+version = "0.1.0"
+description = "Protótipo de um sistema adversarial de compra de ingressos com agentes de IA"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "agno[groq]==3.1.7",
+    "python-dotenv",
+]
+
+[tool.uv]
+package = false

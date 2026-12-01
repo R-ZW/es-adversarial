@@ -22,6 +22,17 @@ Análise de uma plataforma hipotética de venda de ingressos para diferentes eve
 
 ---
 
+## Ambiente de desenvolvimento
+
+O projeto usa Python 3.12, uv e Agno com o provedor Groq. Na raiz do repositório, instale as dependências e execute o ponto de entrada inicial:
+
+```sh
+uv sync
+uv run python src/main.py
+```
+
+Para a integração com o Groq, crie um arquivo `.env` a partir do [modelo de configuração](.env.example) e preencha `GROQ_API_KEY`.
+
 ## Sumário
 
 ### 1. [📋 Descrição do sistema adversarial](#descricao-do-sistema)
@@ -86,9 +97,9 @@ P1 sustenta a regra inicial; P2, P3 e P5 sustentam os controles acrescentados na
 
 O diagrama de contexto segue o [modelo C4](https://c4model.com/diagrams/system-context) e foi definido em [Structurizr DSL](https://docs.structurizr.com/dsl/cookbook/system-context-view/): o **ScalperObliterator3000** é o sistema em análise; comprador legítimo, revendedor e administrador são pessoas que interagem com ele. O serviço de pagamento aparece apenas como dependência externa da compra, sem detalhar seu processamento. A verificação de identidade é uma integração **eventual**, acionada somente se esse controle for adotado em uma rodada posterior.
 
-![Diagrama C4 de contexto do ScalperObliterator3000](diagramas/contexto.png)
+![Diagrama C4 de contexto do ScalperObliterator3000](docs/diagramas/contexto.png)
 
-[Arquivo-fonte editável do diagrama em Structurizr DSL](diagramas/src/contexto.dsl).
+[Arquivo-fonte editável do diagrama em Structurizr DSL](docs/diagramas/src/contexto.dsl).
 
 ### 1.5 Por que a interação é adversarial
 
@@ -210,9 +221,9 @@ As rodadas partem do limite inicial de quatro ingressos por conta. Em cada uma, 
 
 O fluxograma em raias acompanha as quatro rodadas da tabela. As respostas da plataforma revelam informações ao revendedor; as tentativas observadas também orientam as mudanças do lado defensor. As notas indicam efeitos das defesas sobre compradores legítimos. A conferência na entrada aparece apenas como controle posterior, fora do fluxo principal de compra.
 
-![Fluxograma em raias do ciclo adaptativo entre revendedor e plataforma](diagramas/ciclo-adaptativo.png)
+![Fluxograma em raias do ciclo adaptativo entre revendedor e plataforma](docs/diagramas/ciclo-adaptativo.png)
 
-[Arquivo-fonte editável do diagrama em PlantUML](diagramas/src/ciclo-adaptativo.puml).
+[Arquivo-fonte editável do diagrama em PlantUML](docs/diagramas/src/ciclo-adaptativo.puml).
 
 ### 3.3 Observação, adaptação e custos
 
@@ -243,9 +254,9 @@ Cada ponto é uma interface, regra ou componente que o revendedor usa para conce
 
 O diagrama segue o fluxo de compra, do cadastro à emissão do ingresso. Componentes com borda vermelha são os pontos E1 a E6, com a fraqueza escrita no próprio componente. Setas laranja são ações do revendedor, e a seta laranja tracejada é o canal de observação usado em todas as rodadas. O painel do administrador aplica os controles ajustados na seção 3: limite, sinais de correlação e ingressos nominais.
 
-![Diagrama de superfície de ataque do ScalperObliterator3000](diagramas/superficie-de-ataque.png)
+![Diagrama de superfície de ataque do ScalperObliterator3000](docs/diagramas/superficie-de-ataque.png)
 
-[Arquivo-fonte editável do diagrama em SVG](diagramas/src/superficie-de-ataque.svg).
+[Arquivo-fonte editável do diagrama em SVG](docs/diagramas/src/superficie-de-ataque.svg).
 
 ### 4.3 Cenários de ameaça
 
@@ -311,7 +322,7 @@ Probabilidade e impacto em escala de 1 a 3; risco = probabilidade × impacto. As
 
 ## 📚 6. Referências
 
-As fontes usadas (aulas da disciplina, teoria dos jogos e documentação das ferramentas de diagrama) estão em [`fontes/referencias.md`](fontes/referencias.md), com a seção do relatório em que cada uma foi usada.
+As fontes usadas (aulas da disciplina, teoria dos jogos e documentação das ferramentas de diagrama) estão em [`docs/fontes/referencias.md`](docs/fontes/referencias.md), com a seção do relatório em que cada uma foi usada.
 
 <a id="uso-de-ia"></a>
 
