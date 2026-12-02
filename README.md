@@ -169,11 +169,21 @@ Confira os eventos no catálogo, os pedidos no histórico e os códigos dos ingr
 
 ### Agentes
 
-Para rodar a saudação dos agentes Agno, preencha `GROQ_API_KEY` no arquivo `.env` e use o comando abaixo. O repositório inclui um [modelo de configuração](.env.example).
+Use a CLI para conduzir o experimento em uma venda isolada. Carregue os exemplos pela bilheteria web em modo demonstração e use `list-events` para obter o ID do evento. Para avançar rodadas, preencha `GROQ_API_KEY` no `.env`. Os comandos de listagem e histórico funcionam sem a chave. O repositório inclui um [modelo de configuração](.env.example).
 
-```sh
-uv run python src/main.py
+```powershell
+uv run python src/main.py list-events
+$evento = 'COLE_O_ID_DO_EVENTO_AQUI'
+uv run python src/main.py start --event $evento --scenario shared_network --policy D2 --rounds 4 --steps 1
+$execucao = 'COLE_O_ID_DA_EXECUCAO_AQUI'
+uv run python src/main.py history $execucao
+uv run python src/main.py resume $execucao
+uv run python src/main.py history $execucao --json
 ```
+
+`--steps 1` permite parar após uma rodada completa. Se o provedor ficar indisponível durante uma rodada, a CLI informa o papel que ficou sem decisão. Após corrigir a configuração, use `resume` com o mesmo ID. O histórico JSON mostra a fase salva, a política vigente, as observações dos agentes, os pedidos, o saldo final e a política seguinte. Os arquivos ficam em `tmp/experiments` por padrão. Use `--data-dir` antes do subcomando para escolher outro catálogo de demonstração e `--runs-dir` para escolher outro local para as execuções.
+
+O relógio lógico avança 30 segundos entre rodadas. A semente ordena as chegadas fictícias, e o par de compradores da rede compartilhada entra na mesma rodada. As chegadas predefinidas passam pelo checkout antes da proposta do Revendedor. Quando o checkout exige verificação, o controlador conclui a conferência fictícia. Pedidos em revisão recebem uma contestação sintética e seguem a decisão de aprovação com revalidação de cota e saldo. O Defensor só propõe a política dos pedidos seguintes após observar esses resultados. Cada agente recebe o contexto da última chamada da sua sessão e consulta a observação atual. Os registros das rodadas ficam disponíveis para reabertura.
 
 #### Inspecionar sessões e observações
 

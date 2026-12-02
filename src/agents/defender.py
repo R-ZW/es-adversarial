@@ -91,7 +91,7 @@ def decide_defender(
             db_file=str(session_directory / "defender-history.sqlite3"),
         ),
         add_history_to_context=True,
-        num_history_runs=2,
+        num_history_runs=1,
         tools=[observe_sale, record_policy],
         tool_call_limit=6,
         instructions=[
@@ -140,9 +140,19 @@ def apply_defender_decision(
     session: ExperimentSession, record: DefenderDecisionRecord,
 ) -> None:
     """Aplique a proposta apenas à venda isolada que foi observada."""
-    if record.observation.session_id != f"{session.id}:defender":
+    apply_defender_policy(
+        session, record.observation.session_id, record.decision.policy,
+        expected=record.current_policy,
+    )
+
+
+def apply_defender_policy(
+    session: ExperimentSession, observation_session_id: str,
+    policy: CheckoutPolicy, *, expected: CheckoutPolicy,
+) -> None:
+    """Aplique ou retome a alteração a partir da política registrada."""
+    if observation_session_id != f"{session.id}:defender":
         raise ValueError("A decisão pertence a outra execução.")
     SalesService(session.repository).set_checkout_controls(
-        session.sale_id, record.decision.policy.controls,
-        expected=record.observation.sale.checkout_controls,
+        session.sale_id, policy.controls, expected=expected.controls,
     )

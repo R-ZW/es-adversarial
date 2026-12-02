@@ -83,7 +83,7 @@ def decide_buyer(
         model=active_model,
         db=SqliteDb(db_file=str(session_directory / "buyer-history.sqlite3")),
         add_history_to_context=True,
-        num_history_runs=2,
+        num_history_runs=1,
         tools=[observe_purchase, record_decision],
         tool_call_limit=6,
         instructions=[
