@@ -81,6 +81,25 @@ Em **Administração**, ative **Ingressos nominais** no cartão de uma venda com
 
 O mesmo ingresso passa à carteira do destinatário, e o pedido original mostra a troca de titularidade. O limite é de um repasse por ingresso. O repasse exige outro titular verificado e o ingresso precisa estar disponível para uso. No modo real, ambos os titulares precisam ter passado pela conferência documental. O pagamento é simulado nos dois modos nesta etapa. **Administração → Transferências** mostra evento, ingresso, origem, destino, valor e horário. Reenviar a confirmação recupera a transferência registrada.
 
+### QR de entrada e portaria web
+
+Em **Meus ingressos → QR de entrada**, o titular atual pode apresentar o ingresso nominal verificado. O QR aparece de **30 minutos antes até 30 minutos depois** do início do evento e gira a cada **30 segundos** dentro da janela. A página atualiza o QR automaticamente. Depois da entrada, a carteira exibe o horário registrado. A portaria confere a assinatura, a titularidade atual, a janela, a vigência do QR e o uso único.
+
+**Demonstração.** Carregue os exemplos, ative ingressos nominais em **Festival de Rua · Demo D3** e compre um ingresso como Lia. Conclua a verificação com `titular-lia`. Mantenha a carteira e **Administração → Abrir Portaria** abertas em perfis separados do navegador. Na portaria, selecione D3 como **Evento de referência** e use **Ir à abertura da janela**. Copie o texto sob o QR, selecione Lia na portaria, cole o texto e clique em **Validar entrada**. Reenvie o mesmo código para conferir a recusa por uso anterior. Com um ingresso ainda disponível, copie o código antes de usar **Avançar 30 segundos** e confira a recusa por vencimento. Para conferir um repasse, copie outro código vigente, transfira o ingresso para um titular verificado e tente validar o código antigo com o destinatário antes de avançar o relógio. A carteira do destinatário fornece o novo QR. **Ir ao fim da janela** oculta o QR dos ingressos ainda disponíveis. O relógio só avança e a alteração é compartilhada entre os perfis.
+
+**Modo real.** Cadastre um evento que comece nos próximos 30 minutos, abra a venda, ative a verificação de titular e habilite os ingressos nominais antes da compra. Conclua a conferência documental pelo painel administrativo. Abra **QR de entrada** na conta compradora e **Administração → Abrir Portaria** na conta administrativa, em outro aparelho ou em outro perfil de navegador. Selecione a conta que apresenta o ingresso, clique em **Abrir câmera**, conceda a permissão e aponte para a tela que exibe o QR. Após a leitura, o navegador fecha a câmera e envia o código para validação. A imagem é processada no próprio navegador. O leitor [jsQR 1.4.0](https://github.com/cozmo/jsQR) é servido pela aplicação.
+
+**Câmera em outro aparelho.** No computador que executa o servidor, `http://localhost:8000` permite abrir a câmera em navegadores compatíveis. Para acessar a portaria pela rede, use HTTPS com um certificado cujo nome ou IP corresponda ao endereço usado e cuja cadeia seja confiável nos aparelhos. `localhost` sempre aponta para o próprio aparelho. [Requisitos da câmera no navegador](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia)
+
+Exemplo com o servidor no endereço `192.168.1.50`. Substitua o IP e os arquivos PEM pelos valores da sua rede e libere a porta escolhida no firewall para os aparelhos que vão acessar a aplicação.
+
+```powershell
+uv run python src/web.py --mode real --host 192.168.1.50 --port 8443 `
+  --allowed-host 192.168.1.50 --ssl-certfile cert.pem --ssl-keyfile chave.pem
+```
+
+Abra `https://192.168.1.50:8443` nos dois aparelhos e entre com cada conta. Num ambiente com proxy HTTPS, publique a porta interna com o proxy, preserve o host original, encaminhe o protocolo HTTPS e use `--allowed-host` para o nome publicado e `--trusted-proxy` para o endereço do proxy. [Configuração de HTTPS e proxy no Uvicorn](https://uvicorn.dev/settings/)
+
 ### Bilheteria em Streamlit
 
 ```sh

@@ -4,6 +4,7 @@ from argparse import ArgumentParser, ArgumentTypeError
 from getpass import GetPassWarning, getpass
 from ipaddress import ip_network
 from pathlib import Path
+from re import fullmatch
 from warnings import catch_warnings, simplefilter
 
 import uvicorn
@@ -30,8 +31,23 @@ def main() -> None:
         help="Modo da bilheteria (padrão: real).",
     )
     parser.add_argument(
+        "--host", default="127.0.0.1",
+        help="Endereço em que o servidor escuta (padrão: 127.0.0.1).",
+    )
+    parser.add_argument(
         "--port", type=int, default=8000,
         help="Porta local do servidor (padrão: 8000).",
+    )
+    parser.add_argument(
+        "--allowed-host", action="append", type=allowed_hostname, default=[],
+        metavar="NOME_OU_IPV4",
+        help="Nome ou IPv4 adicional para acessar a aplicação na rede.",
+    )
+    parser.add_argument(
+        "--ssl-certfile", type=Path, help="Certificado HTTPS em formato PEM.",
+    )
+    parser.add_argument(
+        "--ssl-keyfile", type=Path, help="Chave privada HTTPS em formato PEM.",
     )
     parser.add_argument(
         "--trusted-proxy", action="append", type=trusted_proxy_network,
@@ -66,12 +82,29 @@ def main() -> None:
         except (ValueError, EOFError, GetPassWarning) as error:
             parser.exit(1, f"Credenciais não configuradas. {error}\n")
         return
-    app = create_app(options.mode, options.data_dir)
+    if bool(options.ssl_certfile) != bool(options.ssl_keyfile):
+        parser.error("Informe --ssl-certfile e --ssl-keyfile juntos.")
+    app = create_app(
+        options.mode, options.data_dir,
+        allowed_hosts=tuple(options.allowed_host),
+    )
     uvicorn.run(
-        app, host="127.0.0.1", port=options.port,
+        app, host=options.host, port=options.port,
+        ssl_certfile=options.ssl_certfile, ssl_keyfile=options.ssl_keyfile,
         proxy_headers=bool(options.trusted_proxy),
         forwarded_allow_ips=options.trusted_proxy,
     )
+
+
+def allowed_hostname(value: str) -> str:
+    """Aceite um nome de host ou IPv4 sem esquema, porta ou curinga."""
+    label = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+    hostname = value.lower()
+    if len(hostname) > 253 or not fullmatch(
+        rf"{label}(?:\.{label})*", hostname,
+    ):
+        raise ArgumentTypeError("Informe apenas o nome do host ou IPv4.")
+    return hostname
 
 
 def trusted_proxy_network(value: str) -> str:

@@ -1,5 +1,6 @@
 """Contratos de persistência da bilheteria."""
 
+from collections.abc import Callable
 from datetime import datetime
 from typing import Protocol
 
@@ -171,7 +172,8 @@ class AdmissionRepository(Protocol):
         ...
 
     def admit_ticket(
-        self, code: str, presenter_account_id: str, now: datetime,
+        self, code: str, presenter_account_id: str,
+        clock: Callable[[], datetime],
     ) -> Admission:
         """Valide o código e registre a entrada de forma atômica."""
         ...

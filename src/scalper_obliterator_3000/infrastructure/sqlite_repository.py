@@ -704,13 +704,14 @@ class SQLiteTicketingRepository:
             )
 
     def admit_ticket(
-        self, code: str, presenter_account_id: str, now: datetime,
+        self, code: str, presenter_account_id: str,
+        clock: Callable[[], datetime],
     ) -> Admission:
         """Registre a entrada sob a mesma trava da titularidade."""
         with closing(self._connect()) as connection, connection:
             connection.execute("BEGIN IMMEDIATE")
             return record_admission(
-                connection, code, presenter_account_id, now,
+                connection, code, presenter_account_id, clock(),
             )
 
 

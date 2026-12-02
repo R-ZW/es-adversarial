@@ -30,6 +30,12 @@
                                     Ingresso nominal
                                     {% if ticket.already_transferred %} · Transferido uma vez{% endif %}
                                 </p>
+                                {% if ticket.holder_verified %}
+                                    <a class="btn btn-demo mt-3 me-2"
+                                       href="{{ url_for('present_ticket', ticket_id=ticket.id) }}">
+                                        QR de entrada
+                                    </a>
+                                {% endif %}
                                 {% if ticket.holder_verified and not ticket.is_admitted and not ticket.already_transferred %}
                                     <a class="btn btn-outline-secondary mt-3"
                                        href="{{ url_for('select_recipient', ticket_id=ticket.id) }}">

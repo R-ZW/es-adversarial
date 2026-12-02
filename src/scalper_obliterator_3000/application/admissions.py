@@ -31,5 +31,5 @@ class AdmissionService:
     def admit_ticket(self, code: str, presenter_account_id: str) -> Admission:
         """Valide o código apresentado e registre a entrada."""
         return self.repository.admit_ticket(
-            code, presenter_account_id, self.clock(),
+            code, presenter_account_id, self.clock,
         )

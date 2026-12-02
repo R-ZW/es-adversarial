@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Portaria{% endblock %}
+
+{% block content %}
+    <a class="d-inline-block mb-3" href="{{ url_for('administration') }}">Voltar para Administração</a>
+    <h1 class="catalog-title mb-4">Portaria</h1>
+
+    {% if admission %}
+        <div class="alert alert-success" role="status">
+            <p class="fw-semibold mb-1">Entrada registrada.</p>
+            <p class="mb-1">{{ admission.event_name }} · {{ admission.admitted_at.astimezone().strftime('%d/%m/%Y às %H:%M:%S') }}</p>
+            <code class="text-break">{{ admission.ticket_id }}</code>
+        </div>
+    {% elif error %}
+        <p class="alert alert-danger" role="alert">{{ error }}</p>
+    {% endif %}
+
+    <section class="empty-catalog rounded-3 p-4 mb-4" aria-labelledby="validate-entry">
+        <h2 id="validate-entry" class="h4 mb-3">Validar entrada</h2>
+        {% if buyers %}
+            <form id="admission-form" method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <label class="form-label" for="presenter">Conta que apresenta o ingresso</label>
+                <select class="form-select mb-3" id="presenter" name="presenter" required>
+                    <option value="">Selecione o titular</option>
+                    {% for buyer in buyers %}
+                        <option value="{{ buyer.id }}"{% if buyer.id == presenter %} selected{% endif %}>
+                            {{ buyer.display_name }} (@{{ buyer.username }})
+                        </option>
+                    {% endfor %}
+                </select>
+                {% if is_demo %}
+                    <label for="admission-code" class="form-label">Código do QR</label>
+                    <input class="form-control mb-3" type="text" name="code" id="admission-code"
+                           maxlength="160" autocomplete="off" spellcheck="false" required>
+                    <button class="btn btn-demo" type="submit">Validar entrada</button>
+                {% else %}
+                    <input type="hidden" name="code" id="admission-code">
+                    <button class="btn btn-demo" id="toggle-camera" type="button">Abrir câmera</button>
+                    <video id="camera-preview" class="w-100 rounded mt-3" width="640" height="480"
+                           muted playsinline aria-label="Imagem da câmera da portaria" hidden></video>
+                    <p id="camera-status" class="mt-3 mb-0" role="status">
+                        Selecione a conta, abra a câmera e aponte para o QR do ingresso.
+                    </p>
+                    <noscript>Ative o JavaScript para usar a câmera nesta página.</noscript>
+                {% endif %}
+            </form>
+        {% else %}
+            <p class="mb-0">Nenhuma conta de comprador está cadastrada.</p>
+        {% endif %}
+    </section>
+
+    {% if is_demo %}
+        <section class="demo-panel rounded-3 p-4" aria-labelledby="admission-clock">
+            <h2 id="admission-clock" class="h5">Relógio de demonstração</h2>
+            <p>Hora simulada · {{ demo_time.astimezone().strftime('%d/%m/%Y %H:%M:%S') }}</p>
+            {% if events %}
+                <form method="post" action="{{ url_for('admission_clock') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <label class="form-label" for="event-id">Evento de referência</label>
+                    <select class="form-select mb-3" name="event_id" id="event-id" required>
+                        {% for event in events %}
+                            <option value="{{ event.id }}"{% if event.id == reference_event %} selected{% endif %}>
+                                {{ event.name }} · {{ event.starts_at.astimezone().strftime('%d/%m/%Y %H:%M') }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button class="btn btn-outline-secondary" name="action" value="open">Ir à abertura da janela</button>
+                        <button class="btn btn-outline-secondary" name="action" value="rotate">Avançar 30 segundos</button>
+                        <button class="btn btn-outline-secondary" name="action" value="close">Ir ao fim da janela</button>
+                    </div>
+                    <p class="text-body-secondary mb-0 mt-3">O relógio avança para todos os perfis da demonstração.</p>
+                </form>
+            {% else %}
+                <p class="mb-0">Cadastre um evento para demonstrar a janela do QR.</p>
+            {% endif %}
+        </section>
+    {% elif buyers %}
+        <script src="{{ url_for('static', path='/vendor/jsqr/jsQR.js') }}" defer></script>
+        <script src="{{ url_for('static', path='/admission-camera.js') }}" defer></script>
+    {% endif %}
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}QR de entrada{% endblock %}
+
+{% block content %}
+    <a class="d-inline-block mb-3" href="{{ url_for('wallet') }}">Voltar para Meus ingressos</a>
+    <h1 class="catalog-title mb-4">QR de entrada</h1>
+    <section class="empty-catalog rounded-3 p-4" id="ticket-qr"
+             data-status-url="{{ url_for('ticket_presentation', ticket_id=request.path_params.ticket_id) }}"
+             data-mode="{{ 'demo' if is_demo else 'real' }}">
+        <img id="qr-image" class="img-fluid mb-3 rounded" width="264" height="264"
+             alt="QR Code do ingresso para mostrar na portaria" hidden>
+        <p id="qr-status" class="mb-0" role="status">Consultando a disponibilidade do QR.</p>
+        {% if is_demo %}
+            <code id="qr-text" class="d-block mt-3 text-break"></code>
+        {% endif %}
+        <noscript>Ative o JavaScript para atualizar o QR de entrada.</noscript>
+    </section>
+    <script src="{{ url_for('static', path='/ticket-qr.js') }}" defer></script>
+{% endblock %}

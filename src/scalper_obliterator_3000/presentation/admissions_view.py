@@ -1,14 +1,12 @@
 """QR da carteira e conferência manual na entrada do evento."""
 
-from io import BytesIO
-
-import qrcode
 import streamlit as st
 
 from ..application.accounts import AccountService
 from ..application.admissions import AdmissionService
 from ..domain.admissions import PresentationStatus
 from ..domain.models import Ticket
+from .qr_images import render_qr
 
 
 @st.fragment(run_every=2)
@@ -34,7 +32,7 @@ def show_ticket_presentation(
         st.info(f"Entrada registrada em {admitted_at:%d/%m/%Y às %H:%M:%S}.")
     elif presentation.code is not None and presentation.expires_at is not None:
         expires_at = presentation.expires_at.astimezone()
-        st.image(_render_qr(presentation.code), width=224)
+        st.image(render_qr(presentation.code), width=224)
         st.caption(f"Código vigente até {expires_at:%H:%M:%S}.")
         st.code(presentation.code, language=None, wrap_lines=True)
 
@@ -75,11 +73,3 @@ def show_admission_validation(
                 st.text(f"Ingresso · {admission.ticket_id}")
                 admitted_at = admission.admitted_at.astimezone()
                 st.caption(f"{admitted_at:%d/%m/%Y %H:%M:%S}")
-
-
-def _render_qr(code: str) -> bytes:
-    """Gere a imagem PNG do código textual para leitura pela catraca."""
-    image = qrcode.make(code)
-    with BytesIO() as output:
-        image.save(output, format="PNG")
-        return output.getvalue()

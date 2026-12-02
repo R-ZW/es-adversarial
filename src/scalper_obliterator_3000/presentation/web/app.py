@@ -18,13 +18,16 @@ from starlette.templating import Jinja2Templates
 
 from ...application.access import AccessService, SessionExpired
 from ...application.accounts import AccountService
+from ...application.admissions import AdmissionService
 from ...application.checkout import CheckoutService
 from ...application.sales import SalesService
 from ...application.tickets import TicketService
 from ...domain.access import AccessRole
+from ...domain.admissions import QR_ROTATION_SECONDS, admission_window
 from ...infrastructure.web_access import SQLiteWebRepository
 from ..formatting import format_order_status, format_reais
 from .access import AccessPages
+from .admissions import AdmissionPages
 from .events import EventPages
 from .forms import form_text
 from .orders import OrderPages
@@ -49,7 +52,10 @@ def database_path(mode: WebMode, data_directory: Path) -> Path:
     return data_directory / database_name
 
 
-def create_app(mode: WebMode, data_directory: Path) -> Starlette:
+def create_app(
+    mode: WebMode, data_directory: Path, *,
+    allowed_hosts: tuple[str, ...] = (),
+) -> Starlette:
     """Monte as rotas e os serviços para um modo da bilheteria."""
     is_demo = mode is WebMode.DEMO
     repository = SQLiteWebRepository(database_path(mode, data_directory))
@@ -79,6 +85,10 @@ def create_app(mode: WebMode, data_directory: Path) -> Starlette:
     )
     transfer_pages = TransferPages(
         access, accounts, sales_service, tickets, repository,
+    )
+    admission_pages = AdmissionPages(
+        access, AdmissionService(repository, repository.clock),
+        accounts, sales_service,
     )
 
     @asynccontextmanager
@@ -130,6 +140,38 @@ def create_app(mode: WebMode, data_directory: Path) -> Starlette:
             request.url_for("administration"), status_code=303,
         )
 
+    async def set_admission_clock(request: Request) -> Response:
+        """Avance o relógio até um limite da janela ou por uma rotação."""
+        await run_in_threadpool(
+            access.require_role, request, AccessRole.ADMIN,
+        )
+        form = await access.verified_form(request)
+        event_id = form_text(form, "event_id")
+        entries = await run_in_threadpool(sales_service.list_events)
+        event = next(
+            (entry.event for entry in entries if entry.event.id == event_id),
+            None,
+        )
+        if event is None:
+            raise HTTPException(422, "Selecione um evento de referência.")
+        action = form_text(form, "action")
+        opens_at, closes_at = admission_window(event.starts_at)
+        if action == "rotate":
+            await run_in_threadpool(
+                repository.advance_demo_clock, QR_ROTATION_SECONDS,
+            )
+        elif action in ("open", "close"):
+            await run_in_threadpool(
+                repository.advance_demo_clock,
+                earliest=opens_at if action == "open" else closes_at,
+            )
+        else:
+            raise HTTPException(422, "Escolha um controle do relógio.")
+        location = request.url_for("admission").include_query_params(
+            evento=event_id,
+        )
+        return RedirectResponse(location, status_code=303)
+
     routes: list[Route | Mount] = [
         Route("/", catalog, name="catalog"),
         Route("/sair", access.sign_out, methods=["POST"], name="sign_out"),
@@ -150,6 +192,14 @@ def create_app(mode: WebMode, data_directory: Path) -> Starlette:
             methods=["POST"], name="appeal",
         ),
         Route("/ingressos", order_pages.wallet, name="wallet"),
+        Route(
+            "/ingressos/{ticket_id}/apresentar", admission_pages.ticket_page,
+            name="present_ticket",
+        ),
+        Route(
+            "/ingressos/{ticket_id}/apresentacao",
+            admission_pages.ticket_status, name="ticket_presentation",
+        ),
         Route(
             "/ingressos/{ticket_id}/transferir", transfer_pages.select,
             name="select_recipient",
@@ -202,10 +252,8 @@ def create_app(mode: WebMode, data_directory: Path) -> Starlette:
             "/administracao/revisoes/{order_id}/decisao", review_pages.decide,
             methods=["POST"], name="decide_review",
         ),
-        Route(
-            "/portaria", access.protected_page("Portaria", AccessRole.ADMIN),
-            name="admission",
-        ),
+        Route("/portaria", admission_pages.gate, name="admission"),
+        Route("/portaria", admission_pages.validate, methods=["POST"]),
         Mount(
             "/static",
             app=StaticFiles(directory=web_directory / "static"),
@@ -227,6 +275,10 @@ def create_app(mode: WebMode, data_directory: Path) -> Starlette:
             Route(
                 "/demo/relogio", advance_demo_clock, methods=["POST"],
                 name="advance_demo_clock",
+            ),
+            Route(
+                "/demo/portaria/relogio", set_admission_clock,
+                methods=["POST"], name="admission_clock",
             ),
             Route(
                 "/pedidos/{order_id}/verificacao", order_pages.verify_holder,
@@ -267,7 +319,7 @@ def create_app(mode: WebMode, data_directory: Path) -> Starlette:
         middleware=[
             Middleware(
                 TrustedHostMiddleware,
-                allowed_hosts=["127.0.0.1", "localhost"],
+                allowed_hosts=["127.0.0.1", "localhost", *allowed_hosts],
             ),
         ],
     )

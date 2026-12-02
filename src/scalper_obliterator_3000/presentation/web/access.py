@@ -1,6 +1,6 @@
 """Páginas de acesso, proteção de formulários e controle de papéis."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from secrets import compare_digest
 
 from starlette.concurrency import run_in_threadpool
@@ -106,17 +106,6 @@ class AccessPages:
         if identity.account_id is None:
             raise HTTPException(403, "Escolha uma conta de comprador.")
         return identity.account_id
-
-    def protected_page(
-        self, title: str, role: AccessRole,
-    ) -> Callable[[Request], Response]:
-        """Associe uma área em migração a seu papel autorizado."""
-        def show(request: Request) -> Response:
-            """Exiba a área apenas para a identidade autenticada."""
-            self.require_role(request, role)
-            return self.page(request, "access/area.html", {"title": title})
-
-        return show
 
     async def sign_in(self, request: Request) -> Response:
         """Exiba o login ou confira as credenciais enviadas."""

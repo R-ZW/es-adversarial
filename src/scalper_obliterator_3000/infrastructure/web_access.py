@@ -33,7 +33,9 @@ class SQLiteWebRepository(SQLiteTicketingRepository):
             ).fetchone()
         return datetime.fromisoformat(instant["instant"])
 
-    def advance_demo_clock(self, seconds: int) -> None:
+    def advance_demo_clock(
+        self, seconds: int = 0, *, earliest: datetime | None = None,
+    ) -> None:
         """Avance o relógio e expire as reservas que chegaram ao prazo."""
         with closing(self._connect()) as connection, connection:
             connection.execute("BEGIN IMMEDIATE")
@@ -42,6 +44,8 @@ class SQLiteWebRepository(SQLiteTicketingRepository):
             ).fetchone()
             now = datetime.fromisoformat(instant["instant"])
             now += timedelta(seconds=seconds)
+            if earliest is not None:
+                now = max(now, earliest)
             connection.execute(
                 "UPDATE web_demo_clock SET instant = ? WHERE id = 1",
                 (now.isoformat(),),
