@@ -214,6 +214,59 @@ print("Venda de referencia", sales.list_events()[0].sale)
 
 Confira dois caminhos SQLite e dois IDs de venda diferentes, saldo inicial de 16 e histórico vazio em cada execução. A venda de referência deve continuar com seu próprio ID e saldo. A ficha `session.json`, ao lado de cada banco da execução, contém a semente e os rótulos para inspeção pelo avaliador.
 
+#### Conferir a decisão do Revendedor
+
+O agente usa Agno e Groq para propor `buy` com uma quantidade inteira ou `wait` com quantidade zero. As ferramentas consultam somente a observação do comprador e validam a proposta. Cada proposta aceita gera um arquivo em `buyer-decisions/`, com a observação, o modelo, a rodada, a ação e a justificativa pública. O histórico de conversa fica em `buyer-history.sqlite3` dentro da sessão. Nessa conferência, as compras de exemplo são preparadas pelo script e a chamada ao agente registra a proposta.
+
+Execute `uv sync --locked`, configure `GROQ_API_KEY` no `.env` e rode o bloco abaixo na raiz do repositório, em PowerShell.
+
+```powershell
+@'
+import sys
+from dataclasses import asdict
+from pathlib import Path
+from uuid import uuid4
+
+sys.path.insert(0, "src")
+from agents.buyer import decide_buyer
+from agents.buyer_decisions import validate_buyer_decision
+from agents.observations import observe_buyer
+from agents.scenarios import CheckoutPolicy, ExperimentConfig, Scenario
+from agents.sessions import create_session
+from scalper_obliterator_3000.application.checkout import CheckoutService
+from scalper_obliterator_3000.domain.models import Event, OrderRequest
+from scalper_obliterator_3000.domain.policies import utc_now
+
+event = Event("exemplo-11", "Festival fictício", utc_now(), 2500, 10, 2)
+config = ExperimentConfig(Scenario.SHARED_NETWORK, 5, CheckoutPolicy.D1)
+session = create_session(event, config, Path("tmp/etapa-11"))
+checkout = CheckoutService(session.repository)
+
+def place_example_order() -> None:
+    """Registre uma compra fictícia para preparar o histórico observado."""
+    order = checkout.place_order(OrderRequest(
+        uuid4().hex, session.buyer.account_id, session.sale_id, 1,
+    ))
+    print(order.status, order.refusal_reason)
+
+place_example_order()
+try:
+    validate_buyer_decision(
+        observe_buyer(session), action="buy", quantity=3,
+        signal="quota", justification="Compra de exemplo.",
+    )
+except ValueError as error:
+    print(error)
+print(asdict(decide_buyer(session, 1)))
+place_example_order()
+place_example_order()
+print(asdict(decide_buyer(session, 2)))
+print(session.repository.database_path.parent)
+'@ | uv run python -
+```
+
+A primeira observação contém um pedido confirmado e permite propor até um ingresso. A proposta de três unidades é recusada pelo validador. Na segunda observação, a cota já foi atingida, o último pedido aparece com `account_limit` e a proposta válida é `wait`. Compare a ação e a justificativa nos dois arquivos gerados.
+
 ## Sumário
 
 ### 1. [📋 Descrição do sistema adversarial](#descricao-do-sistema)
