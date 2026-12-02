@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Comprar ingressos{% endblock %}
+
+{% block content %}
+    <h1 class="catalog-title mb-4">Comprar ingressos</h1>
+    <section class="access-card rounded-3 p-4" aria-label="Selecionar ingresso">
+        {% if error %}
+            <p class="alert alert-danger" role="alert">{{ error }}</p>
+        {% elif policy_notice %}
+            <p class="alert alert-info" role="status">{{ policy_notice }}</p>
+        {% endif %}
+        {% if available %}
+            <form method="post" action="{{ url_for('checkout') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <div class="mb-3">
+                    <label class="form-label" for="sale">Evento</label>
+                    <select class="form-select" id="sale" name="sale_id" required>
+                        <option value="" disabled>Escolha um evento</option>
+                        {% for event, sale in available %}
+                            <option value="{{ sale.id }}"{% if sale.id == sale_id %} selected{% endif %}>
+                                {{ event.name }} · {{ event.starts_at.astimezone().strftime('%d/%m/%Y %H:%M') }}
+                                · {{ event.price_cents | reais }} · {{ sale.available_quantity }} disponíveis
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="mb-4">
+                    <label class="form-label" for="quantity">Quantidade</label>
+                    <input class="form-control" id="quantity" name="quantity" type="number"
+                           min="1" value="{{ quantity }}" required>
+                </div>
+                <button class="btn btn-demo" type="submit">Revisar pedido</button>
+            </form>
+        {% else %}
+            <p class="mb-0">Nenhuma venda com ingressos disponíveis para compra pela web.</p>
+        {% endif %}
+    </section>
+{% endblock %}

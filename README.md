@@ -39,7 +39,7 @@ Execute `uv run python src/web.py --mode real --port 8001` para abrir o modo rea
 
 ### Acesso à bilheteria web
 
-No modo real, abra **Entrar → Criar conta** para cadastrar um comprador e depois entre com o nome de usuário e a senha. O comprador tem acesso a **Meus pedidos**, **Meus ingressos** e à área de compra. **Administração** e **Portaria** exigem o perfil administrativo. Nesta etapa, essas áreas exibem a confirmação de acesso e um aviso sobre a migração das operações. Os fluxos completos estão disponíveis no Streamlit.
+No modo real, abra **Entrar → Criar conta** para cadastrar um comprador e depois entre com o nome de usuário e a senha. O comprador tem acesso a **Meus pedidos**, **Meus ingressos** e à área de compra. **Administração** e **Portaria** exigem o perfil administrativo.
 
 Para cadastrar o primeiro administrador, execute o comando abaixo. Escolha um nome de usuário livre. O terminal pede a senha e a confirmação sem exibi-las.
 
@@ -54,6 +54,12 @@ uv run python src/web.py --link-buyer ana
 ```
 
 Para conferir os papéis com dados fictícios, inicie com `--mode demo`, carregue os exemplos e abra **Selecionar perfil**. Alterne entre um comprador e **Administração**. Use **Sair** para voltar a navegar como visitante. No modo real, a sessão é mantida no servidor e as senhas são armazenadas com Argon2id.
+
+### Eventos e compras na interface web
+
+Em **Administração**, cadastre um evento e clique em **Abrir venda** no cartão correspondente. Entre como comprador, abra o **Catálogo** e clique em **Comprar ingressos**. Escolha a quantidade, use **Revisar pedido** e confira o preço, o estoque disponível, a cota e o total antes de confirmar o pagamento simulado. A confirmação abre o resultado em **Meus pedidos**. Uma compra confirmada emite os ingressos em **Meus ingressos**. O pedido pode ser consultado novamente após atualizar a página ou reabrir a interface.
+
+Na migração atual, vendas que exigem revisão por rede ou verificação de titular, como os exemplos D2 e D3, continuam com compra pelo Streamlit. Para percorrer o checkout web, cadastre e abra uma venda própria em qualquer um dos modos. Use o Streamlit para completar também contestação, verificação, transferência e validação de entrada.
 
 ### Bilheteria em Streamlit
 

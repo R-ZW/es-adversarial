@@ -1,4 +1,4 @@
-"""Servidor do catálogo web com renderização de páginas HTML."""
+"""Servidor da bilheteria web com renderização de páginas HTML."""
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -18,11 +18,15 @@ from starlette.templating import Jinja2Templates
 
 from ...application.access import AccessService, SessionExpired
 from ...application.accounts import AccountService
+from ...application.checkout import CheckoutService
 from ...application.sales import SalesService
+from ...application.tickets import TicketService
 from ...domain.access import AccessRole
 from ...infrastructure.web_access import SQLiteWebRepository
-from ..formatting import format_reais
+from ..formatting import format_order_status, format_reais
 from .access import AccessPages
+from .events import EventPages
+from .orders import OrderPages
 
 
 class WebMode(StrEnum):
@@ -49,9 +53,15 @@ def create_app(mode: WebMode, data_directory: Path) -> Starlette:
     web_directory = Path(__file__).resolve().parent
     templates = Jinja2Templates(directory=web_directory / "templates")
     templates.env.filters["reais"] = format_reais
+    templates.env.filters["order_status"] = format_order_status
     access = AccessPages(
         AccessService(repository), AccountService(repository),
         templates, is_demo,
+    )
+    event_pages = EventPages(access, sales_service)
+    order_pages = OrderPages(
+        access, sales_service, CheckoutService(repository),
+        TicketService(repository), repository,
     )
 
     @asynccontextmanager
@@ -90,25 +100,24 @@ def create_app(mode: WebMode, data_directory: Path) -> Starlette:
     routes: list[Route | Mount] = [
         Route("/", catalog, name="catalog"),
         Route("/sair", access.sign_out, methods=["POST"], name="sign_out"),
+        Route("/comprar", order_pages.begin, name="checkout"),
+        Route("/comprar", order_pages.prepare, methods=["POST"]),
         Route(
-            "/comprar",
-            access.protected_page("Comprar ingressos", AccessRole.BUYER),
-            name="checkout",
+            "/pedido/{order_id}/revisar", order_pages.review,
+            name="review_order",
         ),
         Route(
-            "/pedidos",
-            access.protected_page("Meus pedidos", AccessRole.BUYER),
-            name="orders",
+            "/pedido/{order_id}/revisar", order_pages.confirm,
+            methods=["POST"],
         ),
+        Route("/pedidos", order_pages.history, name="orders"),
+        Route("/pedidos/{order_id}", order_pages.receipt, name="receipt"),
+        Route("/ingressos", order_pages.wallet, name="wallet"),
+        Route("/administracao", event_pages.show, name="administration"),
+        Route("/administracao", event_pages.create, methods=["POST"]),
         Route(
-            "/ingressos",
-            access.protected_page("Meus ingressos", AccessRole.BUYER),
-            name="wallet",
-        ),
-        Route(
-            "/administracao",
-            access.protected_page("Administração", AccessRole.ADMIN),
-            name="administration",
+            "/administracao/eventos/{event_id}/abrir",
+            event_pages.open_sale, methods=["POST"], name="open_sale",
         ),
         Route(
             "/portaria", access.protected_page("Portaria", AccessRole.ADMIN),

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Administração{% endblock %}
+
+{% block content %}
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <h1 class="catalog-title mb-0">Administração</h1>
+        <a class="btn btn-outline-secondary" href="{{ url_for('admission') }}">Abrir Portaria</a>
+    </div>
+
+    {% if error %}
+        <p class="alert alert-danger" role="alert">{{ error }}</p>
+    {% elif result == "cadastrado" %}
+        <p class="alert alert-success" role="status">Evento cadastrado. Abra a venda na lista abaixo.</p>
+    {% elif result == "aberto" %}
+        <p class="alert alert-success" role="status">Venda aberta.</p>
+    {% endif %}
+
+    <section class="empty-catalog rounded-3 p-4 mb-4" aria-labelledby="create-event">
+        <h2 id="create-event" class="h4 text-body mb-4">Cadastrar evento</h2>
+        <form method="post" action="{{ url_for('administration') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <div class="row g-3">
+                <div class="col-12">
+                    <label class="form-label" for="name">Nome do evento</label>
+                    <input class="form-control" id="name" name="name" type="text"
+                           maxlength="120" value="{{ fields.name | default('') }}" required>
+                </div>
+                <div class="col-sm-6">
+                    <label class="form-label" for="date">Data do evento</label>
+                    <input class="form-control" id="date" name="date" type="date"
+                           value="{{ fields.date }}" required>
+                </div>
+                <div class="col-sm-6">
+                    <label class="form-label" for="time">Horário local</label>
+                    <input class="form-control" id="time" name="time" type="time"
+                           value="{{ fields.time }}" required>
+                </div>
+                <div class="col-sm-4">
+                    <label class="form-label" for="price">Preço por ingresso (R$)</label>
+                    <input class="form-control" id="price" name="price" type="text"
+                           maxlength="15" inputmode="decimal" placeholder="49,90"
+                           value="{{ fields.price | default('') }}" required>
+                </div>
+                <div class="col-sm-4">
+                    <label class="form-label" for="capacity">Capacidade</label>
+                    <input class="form-control" id="capacity" name="capacity" type="number"
+                           min="1" value="{{ fields.capacity }}" required>
+                </div>
+                <div class="col-sm-4">
+                    <label class="form-label" for="limit">Limite por conta</label>
+                    <input class="form-control" id="limit" name="limit" type="number"
+                           min="1" value="{{ fields.limit }}" required>
+                </div>
+            </div>
+            <button class="btn btn-demo mt-4" type="submit">Cadastrar evento</button>
+        </form>
+    </section>
+
+    <h2 class="h4 mb-3">Eventos cadastrados</h2>
+    {% include "events/cards.html" %}
+{% endblock %}

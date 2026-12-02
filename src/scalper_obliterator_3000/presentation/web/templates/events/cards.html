@@ -1,0 +1,65 @@
+{% if entries %}
+    <ul class="row row-cols-1 row-cols-md-2 g-3 g-lg-4 list-unstyled mb-0"
+        aria-label="Eventos">
+        {% for entry in entries %}
+            {% set event = entry.event %}
+            {% set sale = entry.sale %}
+            {% set local_time = event.starts_at.astimezone() %}
+            <li class="col">
+                <article class="card event-card h-100 rounded-3">
+                    <div class="card-body d-flex flex-column p-4">
+                        {% if sale is none %}
+                            <p class="sale-status sale-closed">Venda ainda fechada</p>
+                        {% elif sale.available_quantity == 0 %}
+                            <p class="sale-status sale-closed">Sem ingressos disponíveis</p>
+                        {% else %}
+                            <p class="sale-status sale-open">Venda aberta</p>
+                        {% endif %}
+                        <h2 class="h4 event-title">{{ event.name }}</h2>
+                        <p class="event-time mb-4">
+                            <time datetime="{{ local_time.isoformat() }}">
+                                {{ local_time.strftime('%d/%m/%Y · %H:%M') }}
+                            </time>
+                        </p>
+                        <dl class="event-details mb-0 mt-auto">
+                            <dt>Preço por ingresso</dt>
+                            <dd>{{ event.price_cents | reais }}</dd>
+                            <dt>Limite por {{ 'titular' if sale and
+                                sale.holder_verification_required else 'conta' }}</dt>
+                            <dd>{{ sale.account_limit if sale else event.account_limit }}</dd>
+                            {% if sale %}
+                                <dt>Disponíveis</dt>
+                                <dd>{{ sale.available_quantity }} de {{ sale.initial_capacity }}</dd>
+                            {% else %}
+                                <dt>Capacidade</dt>
+                                <dd>{{ event.capacity }}</dd>
+                            {% endif %}
+                        </dl>
+                        {% if manage_events and sale is none %}
+                            <form class="mt-4" method="post"
+                                  action="{{ url_for('open_sale', event_id=event.id) }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                <button class="btn btn-demo" type="submit">Abrir venda</button>
+                            </form>
+                        {% elif identity and identity.role == 'buyer' and sale and sale.available_quantity %}
+                            {% if sale.network_review_enabled or sale.holder_verification_required %}
+                                <p class="text-body-secondary mt-4 mb-0">Compra pelo Streamlit</p>
+                            {% else %}
+                                <div class="mt-4">
+                                    <a class="btn btn-demo"
+                                       href="{{ url_for('checkout').include_query_params(venda=sale.id) }}">
+                                        Comprar ingressos
+                                    </a>
+                                </div>
+                            {% endif %}
+                        {% endif %}
+                    </div>
+                </article>
+            </li>
+        {% endfor %}
+    </ul>
+{% else %}
+    <div class="empty-catalog rounded-3 p-4 p-md-5">
+        <p class="mb-0">Nenhum evento cadastrado.</p>
+    </div>
+{% endif %}

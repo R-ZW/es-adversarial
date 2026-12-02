@@ -1,15 +1,42 @@
-"""Persistência de credenciais e sessões web no SQLite."""
+"""Persistência de credenciais, sessões e rascunhos web no SQLite."""
 
 from contextlib import closing
 
 from ..application.access import SessionExpired
 from ..domain.access import AccessRole, WebIdentity, WebSession
-from ..domain.models import Account
+from ..domain.models import Account, OrderRequest
 from .sqlite_repository import SQLiteTicketingRepository, insert_account
 
 
 class SQLiteWebRepository(SQLiteTicketingRepository):
-    """Repositório da bilheteria com suporte a acesso web."""
+    """Repositório com os dados usados nos fluxos da interface web."""
+
+    def add_order_draft(self, draft: OrderRequest) -> None:
+        """Guarde o pedido revisado até a confirmação pelo comprador."""
+        with closing(self._connect()) as connection, connection:
+            connection.execute(
+                """
+                INSERT INTO web_order_drafts (
+                    id, account_id, sale_id, quantity
+                )
+                VALUES (?, ?, ?, ?)
+                """,
+                (draft.id, draft.account_id, draft.sale_id, draft.quantity),
+            )
+
+    def find_order_draft(
+        self, account_id: str, draft_id: str,
+    ) -> OrderRequest | None:
+        """Recupere um rascunho pertencente ao comprador da sessão."""
+        with closing(self._connect()) as connection:
+            row = connection.execute(
+                """
+                SELECT id, account_id, sale_id, quantity FROM web_order_drafts
+                WHERE id = ? AND account_id = ?
+                """,
+                (draft_id, account_id),
+            ).fetchone()
+        return OrderRequest(**dict(row)) if row is not None else None
 
     def create_credentials(
         self, account: Account, role: AccessRole, password_hash: str,

@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Pedido {{ order.request.id[:8] }}{% endblock %}
+
+{% block content %}
+    <h1 class="catalog-title mb-4">Pedido {{ order.request.id[:8] }}</h1>
+    <section class="access-card rounded-3 p-4" aria-labelledby="event-title">
+        {% if order.status == "confirmed" %}
+            <p class="alert alert-success" role="status">{{ order | order_status }}</p>
+        {% elif order.status == "refused" %}
+            <p class="alert alert-warning" role="status">{{ order | order_status }}</p>
+        {% else %}
+            <p class="alert alert-info" role="status">{{ order | order_status }}</p>
+        {% endif %}
+        <h2 id="event-title" class="h4 event-title mb-3">{{ event.name }}</h2>
+        <dl class="event-details mb-4">
+            <dt>Quantidade</dt>
+            <dd>{{ order.request.quantity }}</dd>
+            <dt>Preço por ingresso</dt>
+            <dd>{{ order.unit_price_cents | reais }}</dd>
+            <dt>Total solicitado</dt>
+            <dd>{{ order.total_cents | reais }}</dd>
+        </dl>
+        {% if tickets %}
+            <h3 class="h5">Ingressos emitidos</h3>
+            <ul class="list-unstyled mb-4">
+                {% for ticket in tickets %}
+                    <li class="mb-2">
+                        Ingresso {{ ticket.unit_number }} ·
+                        {% if ticket.holder_account_id == identity.account_id %}
+                            <code class="text-break">{{ ticket.id }}</code>
+                        {% else %}
+                            Titularidade transferida
+                        {% endif %}
+                    </li>
+                {% endfor %}
+            </ul>
+        {% elif order.status == "refused" %}
+            <p>Nenhum ingresso foi emitido para este pedido.</p>
+        {% else %}
+            <p>Para acompanhar a verificação ou a revisão, abra este pedido no Streamlit.</p>
+        {% endif %}
+        <div class="d-flex flex-wrap align-items-center gap-3">
+            {% if tickets %}
+                <a class="btn btn-demo" href="{{ url_for('wallet') }}">Ir para Meus ingressos</a>
+            {% endif %}
+            <a href="{{ url_for('orders') }}">Voltar a Meus pedidos</a>
+        </div>
+    </section>
+{% endblock %}

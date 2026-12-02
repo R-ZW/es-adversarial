@@ -1,5 +1,8 @@
 """Formatação de valores para a interface da bilheteria."""
 
+import re
+from decimal import Decimal
+
 from ..domain.models import Order, OrderStatus, RefusalReason
 
 
@@ -7,6 +10,16 @@ def format_reais(price_cents: int) -> str:
     """Exiba um valor em reais a partir de centavos inteiros."""
     reais, cents = divmod(price_cents, 100)
     return f"R$ {reais},{cents:02d}"
+
+
+def parse_price_cents(price_text: str) -> int:
+    """Converta o preço de face em centavos sem arredondamento."""
+    price_text = price_text.strip()
+    if not re.fullmatch(r"[0-9]{1,12}(?:[,.][0-9]{1,2})?", price_text):
+        raise ValueError(
+            "Informe um preço de face válido, como 49,90 ou 0,00."
+        )
+    return int(Decimal(price_text.replace(",", ".")) * 100)
 
 
 def format_order_status(order: Order) -> str:

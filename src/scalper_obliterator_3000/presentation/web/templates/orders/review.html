@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Resumo do pedido{% endblock %}
+
+{% block content %}
+    <h1 class="catalog-title mb-4">Resumo do pedido</h1>
+    <section class="access-card rounded-3 p-4" aria-labelledby="event-title">
+        <h2 id="event-title" class="h4 event-title mb-2">{{ event.name }}</h2>
+        <p class="text-body-secondary">
+            {{ event.starts_at.astimezone().strftime('%d/%m/%Y · %H:%M') }}
+        </p>
+        <dl class="event-details mb-4">
+            <dt>Preço por ingresso</dt>
+            <dd>{{ event.price_cents | reais }}</dd>
+            <dt>Disponíveis agora</dt>
+            <dd>{{ sale.available_quantity }}</dd>
+            <dt>Limite por conta</dt>
+            <dd>{{ sale.account_limit }}</dd>
+            <dt>Quantidade</dt>
+            <dd>{{ draft.quantity }}</dd>
+            <dt class="fw-semibold">Total</dt>
+            <dd>{{ (event.price_cents * draft.quantity) | reais }}</dd>
+        </dl>
+        <p>Pagamento simulado</p>
+        <form class="d-flex flex-wrap align-items-center gap-3" method="post"
+              action="{{ url_for('review_order', order_id=draft.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="btn btn-demo" type="submit">Confirmar compra</button>
+            <a href="{{ url_for('checkout').include_query_params(venda=sale.id) }}">
+                Voltar à quantidade
+            </a>
+        </form>
+    </section>
+{% endblock %}

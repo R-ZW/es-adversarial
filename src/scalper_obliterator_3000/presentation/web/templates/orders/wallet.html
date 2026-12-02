@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Meus ingressos{% endblock %}
+
+{% block content %}
+    <h1 class="catalog-title mb-4">Meus ingressos</h1>
+    {% if tickets %}
+        <ul class="row row-cols-1 row-cols-md-2 g-3 g-lg-4 list-unstyled" aria-label="Ingressos">
+            {% for ticket in tickets %}
+                {% set event = events[ticket.event_id] %}
+                <li class="col">
+                    <article class="card event-card h-100 rounded-3">
+                        <div class="card-body p-4">
+                            <h2 class="h4 event-title">{{ event.name }}</h2>
+                            <p class="event-time">
+                                {{ event.starts_at.astimezone().strftime('%d/%m/%Y · %H:%M') }}
+                            </p>
+                            <dl class="event-details mb-0">
+                                <dt>Ingresso</dt>
+                                <dd>{{ ticket.unit_number }}</dd>
+                                <dt>Valor de face</dt>
+                                <dd>{{ ticket.face_value_cents | reais }}</dd>
+                                {% if ticket.is_admitted %}
+                                    <dt>Entrada</dt>
+                                    <dd>Registrada</dd>
+                                {% endif %}
+                            </dl>
+                            <p class="mb-0 mt-3"><code class="text-break">{{ ticket.id }}</code></p>
+                            {% if ticket.is_nominal %}
+                                <p class="text-body-secondary mb-0 mt-2">
+                                    Ingresso nominal · Apresentação e transferência pelo Streamlit
+                                </p>
+                            {% endif %}
+                        </div>
+                    </article>
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <div class="empty-catalog rounded-3 p-4">
+            <p>Você ainda não tem ingressos.</p>
+            <a href="{{ url_for('catalog') }}">Ver catálogo</a>
+        </div>
+    {% endif %}
+{% endblock %}

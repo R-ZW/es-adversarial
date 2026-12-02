@@ -19,6 +19,7 @@ from ...application.access import (
 )
 from ...application.accounts import AccountService
 from ...domain.access import AccessRole, WebIdentity
+from .forms import form_text
 
 
 class AccessPages:
@@ -81,7 +82,7 @@ class AccessPages:
         if mime_type != "application/x-www-form-urlencoded":
             raise HTTPException(415, "Formato de formulário inválido.")
         form = await request.form()
-        submitted_token = _form_text(form, "csrf_token")
+        submitted_token = form_text(form, "csrf_token")
         if not compare_digest(
             submitted_token.encode(), session.csrf_token.encode(),
         ):
@@ -120,9 +121,9 @@ class AccessPages:
                 needs_form=True,
             )
         form = await self.verified_form(request)
-        username = _form_text(form, "username")
+        username = form_text(form, "username")
         identity = await run_in_threadpool(
-            self.service.authenticate, username, _form_text(form, "password"),
+            self.service.authenticate, username, form_text(form, "password"),
         )
         if identity is None:
             return await run_in_threadpool(
@@ -143,12 +144,12 @@ class AccessPages:
                 needs_form=True,
             )
         form = await self.verified_form(request)
-        username = _form_text(form, "username")
-        display_name = _form_text(form, "display_name")
+        username = form_text(form, "username")
+        display_name = form_text(form, "display_name")
         try:
             await run_in_threadpool(
                 self.service.register_buyer, display_name, username,
-                _form_text(form, "password"),
+                form_text(form, "password"),
             )
         except ValueError as error:
             context.update(
@@ -172,7 +173,7 @@ class AccessPages:
                 needs_form=True,
             )
         form = await self.verified_form(request)
-        profile = _form_text(form, "profile")
+        profile = form_text(form, "profile")
         if profile == "admin":
             identity = WebIdentity(AccessRole.ADMIN, None, "Administração")
         else:
@@ -247,9 +248,3 @@ class AccessPages:
             samesite="lax",
             secure=request.url.scheme == "https",
         )
-
-
-def _form_text(form: FormData, name: str) -> str:
-    """Leia o texto informado para um campo simples."""
-    value = form.get(name)
-    return value if isinstance(value, str) else ""

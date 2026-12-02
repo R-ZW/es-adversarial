@@ -1,15 +1,13 @@
 """Telas do catálogo público e da administração de eventos."""
 
-import re
 from datetime import date, datetime, time
-from decimal import Decimal
 from string import punctuation
 
 import streamlit as st
 
 from ..application.sales import SalesService
 from ..domain.models import CatalogEntry
-from .formatting import format_reais
+from .formatting import format_reais, parse_price_cents
 
 
 def show_catalog(sales_service: SalesService) -> None:
@@ -61,7 +59,7 @@ def show_event_management(sales_service: SalesService) -> None:
                 sales_service.create_event(
                     name=event_name,
                     starts_at=datetime.combine(event_date, event_time),
-                    price_cents=_parse_price_cents(price_text),
+                    price_cents=parse_price_cents(price_text),
                     capacity=capacity,
                     account_limit=account_limit,
                 )
@@ -170,13 +168,3 @@ def _show_event_card(
             )
         else:
             st.write("Venda ainda fechada")
-
-
-def _parse_price_cents(price_text: str) -> int:
-    """Converta o preço de face em centavos sem arredondamento."""
-    price_text = price_text.strip()
-    if not re.fullmatch(r"[0-9]{1,12}(?:[,.][0-9]{1,2})?", price_text):
-        raise ValueError(
-            "Informe um preço de face válido, como 49,90 ou 0,00."
-        )
-    return int(Decimal(price_text.replace(",", ".")) * 100)
