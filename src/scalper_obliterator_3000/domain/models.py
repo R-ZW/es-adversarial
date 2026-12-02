@@ -1,7 +1,27 @@
-"""Modelos do catálogo de eventos e das sessões de venda."""
+"""Modelos de contas, eventos e sessões de venda."""
 
+import re
 from dataclasses import dataclass
 from datetime import datetime
+
+
+@dataclass(frozen=True)
+class Account:
+    """Conta local de comprador com identificador estável."""
+
+    id: str
+    display_name: str
+    username: str
+
+    def __post_init__(self) -> None:
+        """Valide o nome de exibição e o nome de usuário."""
+        if not self.display_name.strip() or len(self.display_name) > 80:
+            raise ValueError("Informe um nome com até 80 caracteres.")
+        if not re.fullmatch(r"[a-z0-9_-]{3,30}", self.username):
+            raise ValueError(
+                "Use de 3 a 30 letras sem acento, números, "
+                "hífens ou sublinhados no nome de usuário."
+            )
 
 
 @dataclass(frozen=True)

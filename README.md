@@ -31,7 +31,9 @@ uv sync --locked
 uv run python -m streamlit run src/app.py
 ```
 
-Escolha **Administração** na barra lateral para cadastrar um evento e abrir sua venda. Em **Catálogo**, confira o preço, o limite por conta e a disponibilidade. O SQLite grava os eventos e as vendas em `tmp/ticketing.sqlite3`. A bilheteria funciona sem chave do Groq.
+Na barra lateral, escolha **Visitante** para consultar o catálogo ou **Comprador** para cadastrar e selecionar uma conta fictícia. Escolha **Administração** para cadastrar eventos e abrir vendas. A troca de perfil é o acesso simplificado da demonstração.
+
+O catálogo mostra preço, limite por conta e disponibilidade. O SQLite grava as contas, os eventos e as vendas em `tmp/ticketing.sqlite3`. A bilheteria funciona sem chave do Groq.
 
 Para rodar a saudação dos agentes Agno, preencha `GROQ_API_KEY` no arquivo `.env` e use o comando abaixo. O repositório inclui um [modelo de configuração](.env.example).
 

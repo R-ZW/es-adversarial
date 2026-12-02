@@ -18,3 +18,9 @@ CREATE TABLE IF NOT EXISTS sale_sessions (
 
 CREATE UNIQUE INDEX IF NOT EXISTS one_manual_sale_per_event
     ON sale_sessions (event_id);
+
+CREATE TABLE IF NOT EXISTS accounts (
+    id TEXT PRIMARY KEY NOT NULL,
+    display_name TEXT NOT NULL CHECK (length(trim(display_name)) > 0),
+    username TEXT NOT NULL UNIQUE
+);

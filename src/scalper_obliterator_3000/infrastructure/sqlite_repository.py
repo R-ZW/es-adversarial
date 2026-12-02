@@ -1,15 +1,15 @@
-"""Persistência de eventos e sessões de venda em SQLite."""
+"""Persistência de contas, eventos e sessões de venda em SQLite."""
 
 import sqlite3
 from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 
-from ..domain.models import CatalogEntry, Event, SaleSession
+from ..domain.models import Account, CatalogEntry, Event, SaleSession
 
 
-class SQLiteCatalogRepository:
-    """Repositório do catálogo em um banco SQLite local."""
+class SQLiteTicketingRepository:
+    """Repositório da bilheteria em um banco SQLite local."""
 
     def __init__(self, database_path: Path) -> None:
         """Receba o caminho do arquivo do banco de dados."""
@@ -29,6 +29,32 @@ class SQLiteCatalogRepository:
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys = ON")
         return connection
+
+    def add_account(self, account: Account) -> None:
+        """Grave uma conta ou informe que o usuário já existe."""
+        with closing(self._connect()) as connection, connection:
+            insertion = connection.execute(
+                """
+                INSERT INTO accounts (id, display_name, username)
+                VALUES (?, ?, ?)
+                ON CONFLICT (username) DO NOTHING
+                """,
+                (account.id, account.display_name, account.username),
+            )
+            if insertion.rowcount == 0:
+                raise ValueError("Esse nome de usuário já está em uso.")
+
+    def list_accounts(self) -> list[Account]:
+        """Liste as contas ordenadas pelo nome de usuário."""
+        with closing(self._connect()) as connection:
+            account_rows = connection.execute(
+                """
+                SELECT id, display_name, username
+                FROM accounts
+                ORDER BY username
+                """
+            ).fetchall()
+        return [Account(**dict(account_row)) for account_row in account_rows]
 
     def add_event(self, event: Event) -> None:
         """Grave um evento em uma transação."""

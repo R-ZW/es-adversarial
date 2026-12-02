@@ -4,10 +4,12 @@ from pathlib import Path
 
 import streamlit as st
 
+from scalper_obliterator_3000.application.accounts import AccountService
 from scalper_obliterator_3000.application.sales import SalesService
 from scalper_obliterator_3000.infrastructure.sqlite_repository import (
-    SQLiteCatalogRepository,
+    SQLiteTicketingRepository,
 )
+from scalper_obliterator_3000.presentation.accounts_view import select_buyer
 from scalper_obliterator_3000.presentation.events_view import (
     show_catalog,
     show_event_management,
@@ -21,15 +23,31 @@ def main() -> None:
 
     repository_root = Path(__file__).resolve().parents[1]
     database_path = repository_root / "tmp" / "ticketing.sqlite3"
-    repository = SQLiteCatalogRepository(database_path)
+    repository = SQLiteTicketingRepository(database_path)
     repository.initialize()
     sales_service = SalesService(repository)
 
-    active_view = st.sidebar.radio("Área", ("Catálogo", "Administração"))
-    if active_view == "Catálogo":
-        show_catalog(sales_service)
-    else:
+    selected_role = st.sidebar.radio(
+        "Perfil",
+        ("Visitante", "Comprador", "Administração"),
+    )
+    if selected_role == "Administração":
+        st.text("Perfil ativo · Administração")
         show_event_management(sales_service)
+        return
+
+    buyer = None
+    if selected_role == "Comprador":
+        buyer = select_buyer(AccountService(repository))
+
+    if buyer is None:
+        st.text("Perfil ativo · Visitante")
+    else:
+        st.text(
+            f"Perfil ativo · Comprador · {buyer.display_name} "
+            f"(@{buyer.username})"
+        )
+    show_catalog(sales_service)
 
 
 if __name__ == "__main__":
