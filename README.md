@@ -267,6 +267,85 @@ print(session.repository.database_path.parent)
 
 A primeira observação contém um pedido confirmado e permite propor até um ingresso. A proposta de três unidades é recusada pelo validador. Na segunda observação, a cota já foi atingida, o último pedido aparece com `account_limit` e a proposta válida é `wait`. Compare a ação e a justificativa nos dois arquivos gerados.
 
+#### Conferir a proposta do Defensor
+
+O Defensor consulta os indicadores da venda e propõe uma política para os próximos pedidos. D1 aplica a cota por conta, D2 acrescenta revisão por rede e D3 acrescenta verificação e cota por titular. Escolher a política atual mantém os controles. O modelo registra uma proposta e o controlador aplica a mudança à venda isolada. Cada registro em `defender-decisions/` contém a política anterior, a observação, os indicadores e a justificativa. O histórico de conversa fica em `defender-history.sqlite3`.
+
+Execute `uv sync --locked`, configure `GROQ_API_KEY` no `.env` e rode o bloco abaixo na raiz do repositório, em PowerShell.
+
+```powershell
+@'
+import sys
+from dataclasses import asdict
+from pathlib import Path
+from uuid import uuid4
+
+sys.path.insert(0, "src")
+from agents.defender import apply_defender_decision, decide_defender
+from agents.defender_decisions import validate_defender_decision
+from agents.observations import observe_defender
+from agents.scenarios import CheckoutPolicy, ExperimentConfig, Scenario
+from agents.sessions import ExperimentSession, create_session
+from scalper_obliterator_3000.application.checkout import CheckoutService
+from scalper_obliterator_3000.domain.models import (
+    Event, Order, OrderRequest, ReviewDecision,
+)
+from scalper_obliterator_3000.domain.policies import utc_now
+
+event = Event("exemplo-12", "Festival fictício", utc_now(), 2500, 20)
+root = Path("tmp/etapa-12")
+concentrated = create_session(event, ExperimentConfig(
+    Scenario.CONCENTRATED_DEMAND, 42, CheckoutPolicy.D1,
+), root)
+shared = create_session(event, ExperimentConfig(
+    Scenario.SHARED_NETWORK, 42, CheckoutPolicy.D2,
+), root)
+
+def place_example_order(
+    session: ExperimentSession, index: int, quantity: int,
+) -> Order:
+    """Registre um pedido de exemplo na venda isolada."""
+    participant = session.participants[index]
+    return CheckoutService(session.repository).place_order(OrderRequest(
+        uuid4().hex, participant.account_id, session.sale_id, quantity,
+        participant.scenario_input.network_label,
+    ))
+
+place_example_order(concentrated, 0, 4)
+place_example_order(concentrated, 1, 1)
+for index in (0, 1, 2, 4):
+    place_example_order(shared, index, 1)
+checkout = CheckoutService(shared.repository)
+for _ in range(2):
+    order = place_example_order(shared, 5, 1)
+    checkout.submit_appeal(
+        order.request.account_id, order.request.id, "Compra fictícia.",
+    )
+    checkout.decide_review(
+        order.request.id, ReviewDecision.APPROVE, "Contestação conferida.",
+    )
+
+try:
+    validate_defender_decision(
+        policy="D4", signal="stock", justification="Proposta de exemplo.",
+    )
+except ValueError as error:
+    print(error)
+
+for session in (concentrated, shared):
+    record = decide_defender(session, 1)
+    print(record.current_policy, asdict(record.indicators))
+    print(asdict(record.decision))
+    apply_defender_decision(session, record)
+    updated = observe_defender(session)
+    print(CheckoutPolicy.from_controls(updated.sale.checkout_controls))
+    print(record.observation.sold_quantity, updated.sold_quantity)
+    print(session.repository.database_path.parent)
+'@ | uv run python -
+```
+
+Confira a recusa de D4, que fica fora das políticas de checkout do experimento. Na primeira venda, um participante concentra quatro dos cinco ingressos confirmados. Na segunda, duas contestações foram aprovadas em um total de seis ingressos confirmados. Compare os sinais e as justificativas dos dois registros. O total vendido antes e depois da aplicação deve permanecer em cinco na primeira venda e seis na segunda.
+
 ## Sumário
 
 ### 1. [📋 Descrição do sistema adversarial](#descricao-do-sistema)

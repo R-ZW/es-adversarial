@@ -59,6 +59,14 @@ class Event:
 
 
 @dataclass(frozen=True)
+class CheckoutControls:
+    """Configuração dos controles aplicados aos próximos pedidos."""
+
+    network_review_enabled: bool
+    holder_verification_required: bool
+
+
+@dataclass(frozen=True)
 class SaleSession:
     """Sessão com estoque próprio e a cota aplicada na abertura."""
 

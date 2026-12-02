@@ -9,6 +9,7 @@ from ..domain.models import (
     Account,
     AdministrativeVerification,
     CatalogEntry,
+    CheckoutControls,
     Event,
     Order,
     OrderRequest,
@@ -58,6 +59,13 @@ class CatalogRepository(Protocol):
 
     def set_nominal_tickets(self, sale_id: str, enabled: bool) -> None:
         """Configure a política de ingresso nominal da venda."""
+        ...
+
+    def set_checkout_controls(
+        self, sale_id: str, controls: CheckoutControls, *,
+        expected: CheckoutControls,
+    ) -> None:
+        """Troque os controles se a configuração observada ainda for atual."""
         ...
 
 

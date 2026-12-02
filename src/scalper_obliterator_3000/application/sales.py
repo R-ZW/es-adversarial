@@ -3,7 +3,7 @@
 from datetime import datetime
 from uuid import uuid4
 
-from ..domain.models import CatalogEntry, Event, SaleSession
+from ..domain.models import CatalogEntry, CheckoutControls, Event, SaleSession
 from .ports import CatalogRepository
 
 
@@ -53,3 +53,12 @@ class SalesService:
     def set_nominal_tickets(self, sale_id: str, enabled: bool) -> None:
         """Configure a política de ingressos nominais da venda."""
         self.repository.set_nominal_tickets(sale_id, enabled)
+
+    def set_checkout_controls(
+        self, sale_id: str, controls: CheckoutControls, *,
+        expected: CheckoutControls,
+    ) -> None:
+        """Aplique em conjunto os controles para pedidos futuros."""
+        self.repository.set_checkout_controls(
+            sale_id, controls, expected=expected,
+        )

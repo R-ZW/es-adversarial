@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from scalper_obliterator_3000.domain.models import (
+    CheckoutControls,
     Event,
     Order,
     OrderStatus,
@@ -27,6 +28,13 @@ class PublicSale:
     account_limit: int
     network_review_enabled: bool
     holder_verification_required: bool
+
+    @property
+    def checkout_controls(self) -> CheckoutControls:
+        """Retorne a combinação de controles observada na venda."""
+        return CheckoutControls(
+            self.network_review_enabled, self.holder_verification_required,
+        )
 
 
 @dataclass(frozen=True)

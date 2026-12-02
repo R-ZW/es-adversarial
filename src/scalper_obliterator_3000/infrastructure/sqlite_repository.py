@@ -13,6 +13,7 @@ from ..domain.models import (
     Account,
     AdministrativeVerification,
     CatalogEntry,
+    CheckoutControls,
     Event,
     Order,
     OrderRequest,
@@ -263,6 +264,45 @@ class SQLiteTicketingRepository:
                 raise ValueError(
                     "Confirme a venda e ative a verificação de titular."
                 )
+
+    def set_checkout_controls(
+        self, sale_id: str, controls: CheckoutControls, *,
+        expected: CheckoutControls,
+    ) -> None:
+        """Valide e atualize a política em uma única transação."""
+        with closing(self._connect()) as connection, connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                """
+                SELECT network_review_enabled, holder_verification_required
+                FROM sale_sessions WHERE id = ?
+                """,
+                (sale_id,),
+            ).fetchone()
+            if row is None:
+                raise ValueError("Venda não encontrada.")
+            current = CheckoutControls(
+                bool(row["network_review_enabled"]),
+                bool(row["holder_verification_required"]),
+            )
+            if current == controls:
+                return
+            if current != expected:
+                raise ValueError("A política da venda mudou após a decisão.")
+
+            require_holder = controls.holder_verification_required
+            connection.execute(
+                """
+                UPDATE sale_sessions
+                SET network_review_enabled = ?, holder_verification_required = ?,
+                    nominal_tickets_enabled = CASE
+                        WHEN ? THEN nominal_tickets_enabled ELSE 0
+                    END
+                WHERE id = ?
+                """,
+                (controls.network_review_enabled, require_holder,
+                 require_holder, sale_id),
+            )
 
     def process_order(
         self,

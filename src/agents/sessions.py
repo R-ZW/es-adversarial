@@ -8,13 +8,16 @@ from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 from scalper_obliterator_3000.application.sales import SalesService
-from scalper_obliterator_3000.domain.models import Account, Event
+from scalper_obliterator_3000.domain.models import (
+    Account,
+    CheckoutControls,
+    Event,
+)
 from scalper_obliterator_3000.infrastructure.sqlite_repository import (
     SQLiteTicketingRepository,
 )
 
 from .scenarios import (
-    CheckoutPolicy,
     EvaluationLabel,
     ExperimentConfig,
     ParticipantInput,
@@ -74,10 +77,12 @@ def create_session(
         repository.add_event(simulation_event)
         sales = SalesService(repository)
         sale = sales.open_manual_sale(simulation_event.id)
-        if config.initial_policy in (CheckoutPolicy.D2, CheckoutPolicy.D3):
-            sales.set_network_review(sale.id, True)
-        if config.initial_policy is CheckoutPolicy.D3:
-            sales.set_holder_verification(sale.id, True)
+        sales.set_checkout_controls(
+            sale.id, config.initial_policy.controls,
+            expected=CheckoutControls(
+                sale.network_review_enabled, sale.holder_verification_required,
+            ),
+        )
 
         participants = []
         for index, (inputs, label) in enumerate(

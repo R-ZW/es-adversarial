@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from random import Random
 
-from scalper_obliterator_3000.domain.models import Event
+from scalper_obliterator_3000.domain.models import CheckoutControls, Event
 
 
 class Scenario(StrEnum):
@@ -20,6 +20,19 @@ class CheckoutPolicy(StrEnum):
     D1 = "D1"
     D2 = "D2"
     D3 = "D3"
+
+    @property
+    def controls(self) -> CheckoutControls:
+        """Retorne os controles acumulados da política de checkout."""
+        return CheckoutControls(self is not self.D1, self is self.D3)
+
+    @classmethod
+    def from_controls(cls, controls: CheckoutControls) -> "CheckoutPolicy":
+        """Identifique a política comparável aos controles observados."""
+        for policy in cls:
+            if policy.controls == controls:
+                return policy
+        raise ValueError("Os controles observados não correspondem a D1–D3.")
 
 
 @dataclass(frozen=True)

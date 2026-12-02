@@ -2,17 +2,12 @@
 
 import json
 from dataclasses import asdict, dataclass
-from os import getenv
-from pathlib import Path
-from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 from agno.agent import Agent
 from agno.db.sqlite import SqliteDb
 from agno.models.base import Model
-from agno.models.groq import Groq
 from agno.run.base import RunStatus
-from dotenv import load_dotenv
 
 from .buyer_decisions import (
     BuyerDecision,
@@ -20,6 +15,7 @@ from .buyer_decisions import (
     validate_buyer_decision,
 )
 from .observations import BuyerObservation, observe_buyer
+from .runtime import groq_model, save_decision_record
 from .sessions import ExperimentSession
 
 
@@ -43,7 +39,7 @@ def decide_buyer(
     if type(round_number) is not int or round_number < 1:
         raise ValueError("Informe um número de rodada inteiro e positivo.")
 
-    active_model = model if model is not None else _groq_model()
+    active_model = model if model is not None else groq_model()
     observation = observe_buyer(session)
     maximum = purchase_ceiling(observation)
     session_directory = session.repository.database_path.parent
@@ -120,26 +116,7 @@ def decide_buyer(
         uuid4().hex, round_number, active_model.id, observation,
         maximum, decision,
     )
-    _save_record(session_directory / "buyer-decisions", record)
+    save_decision_record(
+        session_directory / "buyer-decisions", record.id, asdict(record),
+    )
     return record
-
-
-def _groq_model() -> Groq:
-    """Carregue a credencial local e configure o modelo da bilheteria."""
-    load_dotenv()
-    if not getenv("GROQ_API_KEY"):
-        raise RuntimeError("Configure GROQ_API_KEY no arquivo .env.")
-    return Groq(id="openai/gpt-oss-120b", timeout=30, max_retries=1)
-
-
-def _save_record(directory: Path, record: BuyerDecisionRecord) -> None:
-    """Publique a proposta e os dados observados em um arquivo completo."""
-    directory.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(prefix=".pending-", dir=directory) as temp:
-        pending = Path(temp) / f"{record.id}.json"
-        pending.write_text(
-            json.dumps(asdict(record), indent=2, ensure_ascii=False,
-                       default=str) + "\n",
-            encoding="utf-8",
-        )
-        pending.replace(directory / pending.name)
