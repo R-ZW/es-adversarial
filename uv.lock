@@ -289,17 +289,23 @@ version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "agno", extra = ["groq"] },
+    { name = "jinja2" },
     { name = "python-dotenv" },
     { name = "qrcode", extra = ["pil"] },
+    { name = "starlette" },
     { name = "streamlit" },
+    { name = "uvicorn" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "agno", extras = ["groq"], specifier = "==3.1.7" },
+    { name = "jinja2", specifier = ">=3.1.6" },
     { name = "python-dotenv" },
     { name = "qrcode", extras = ["pil"], specifier = ">=8.2" },
+    { name = "starlette", specifier = ">=1.10.0" },
     { name = "streamlit", specifier = ">=1.68.0" },
+    { name = "uvicorn", specifier = ">=0.55.0" },
 ]
 
 [[package]]

@@ -24,7 +24,20 @@ Análise de uma plataforma hipotética de venda de ingressos para diferentes eve
 
 ## Ambiente de desenvolvimento
 
-Os comandos abaixo instalam as dependências e abrem a bilheteria. Execute-os na raiz do repositório, com Python 3.12 e uv.
+Execute os comandos na raiz do repositório, com Python 3.12 e uv.
+
+### Catálogo web em Bootstrap
+
+```sh
+uv sync --locked
+uv run python src/web.py --mode demo
+```
+
+Abra [o catálogo local](http://127.0.0.1:8000) e clique em **Carregar exemplos**. A carga cria as vendas D2 e D3 e as contas fictícias no banco de demonstração. Você pode clicar novamente para conferir que os exemplos já estão disponíveis. O catálogo usa Starlette e templates Jinja2. A folha de estilos do Bootstrap 5.3.9 é servida localmente.
+
+Execute `uv run python src/web.py --mode real --port 8001` para abrir o modo real em [outra porta local](http://127.0.0.1:8001). O modo real usa `tmp/ticketing.sqlite3` e o modo demonstração usa `tmp/ticketing-demo.sqlite3`, os mesmos arquivos dos modos correspondentes em Streamlit. Use `--data-dir` apontando para um diretório novo para conferir o catálogo vazio preservando seus arquivos atuais. Acompanhe a disponibilidade de **Meus pedidos**, **Meus ingressos** e **Administração** conforme a migração. Para percorrer os fluxos completos da bilheteria, use a interface Streamlit.
+
+### Bilheteria em Streamlit
 
 ```sh
 uv sync --locked

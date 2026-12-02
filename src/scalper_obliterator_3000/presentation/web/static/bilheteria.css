@@ -1,0 +1,133 @@
+body {
+    background: #f3f6fa;
+    color: #18283b;
+}
+
+.site-header {
+    background: #142438;
+    color: #fff;
+}
+
+.site-brand {
+    color: #fff;
+    font-size: 1.14rem;
+    font-weight: 750;
+    overflow-wrap: anywhere;
+    text-decoration: none;
+}
+
+.site-brand:hover {
+    color: #fff;
+    text-decoration: underline;
+}
+
+.site-nav {
+    column-gap: .25rem;
+    row-gap: .125rem;
+}
+
+.site-nav .nav-link {
+    border-radius: .45rem;
+    color: #b1becd;
+    font-size: .925rem;
+    padding: .5rem .75rem;
+    white-space: nowrap;
+}
+
+.site-nav .nav-link.active {
+    background: #304760;
+    color: #fff;
+    font-weight: 650;
+}
+
+.skip-link {
+    background: #fff;
+    display: inline-block;
+    padding: .75rem 1rem;
+}
+
+.catalog-title {
+    font-size: clamp(1.85rem, 4vw, 3rem);
+    font-weight: 750;
+    letter-spacing: -.035em;
+}
+
+.demo-panel {
+    background: #e5f3f1;
+    border: 1px solid #bdddd8;
+    color: #214741;
+}
+
+.btn-demo {
+    --bs-btn-bg: #075f56;
+    --bs-btn-color: #fff;
+    --bs-btn-hover-bg: #064d46;
+    --bs-btn-hover-color: #fff;
+    --bs-btn-active-bg: #053d37;
+    --bs-btn-active-color: #fff;
+    --bs-btn-focus-shadow-rgb: 7, 95, 86;
+    font-weight: 650;
+}
+
+.event-card,
+.empty-catalog {
+    background: #fff;
+    border: 1px solid #d6e0e9;
+}
+
+.empty-catalog {
+    color: #495b70;
+}
+
+.sale-status {
+    align-self: flex-start;
+    border-radius: .35rem;
+    font-size: .875rem;
+    font-weight: 650;
+    padding: .275rem .55rem;
+}
+
+.sale-open {
+    background: #e2f4ec;
+    color: #15583e;
+}
+
+.sale-closed {
+    background: #ebeff4;
+    color: #465a70;
+}
+
+.event-title {
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.event-time {
+    color: #495b70;
+}
+
+.event-details {
+    border-top: 1px solid #dce5ed;
+    display: grid;
+    gap: .375rem .75rem;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-top: 1rem;
+}
+
+.event-details dt {
+    color: #495b70;
+    font-weight: 500;
+}
+
+.event-details dd {
+    font-weight: 650;
+    margin: 0;
+    text-align: end;
+}
+
+@media (max-width: 575.98px) {
+    .site-nav {
+        display: grid;
+        grid-template-columns: repeat(2, max-content);
+    }
+}

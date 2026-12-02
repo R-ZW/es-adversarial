@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+
+{% block title %}Catálogo de eventos{% endblock %}
+
+{% block content %}
+    <h1 class="catalog-title mb-4">Catálogo de eventos</h1>
+
+    {% if is_demo %}
+        <section class="demo-panel rounded-3 p-3 p-md-4 mb-4"
+                 aria-labelledby="demo-title">
+            <div class="d-flex flex-column flex-sm-row align-items-sm-center
+                        justify-content-sm-between gap-3">
+                <div>
+                    <h2 id="demo-title" class="h5 mb-1">Modo demonstração</h2>
+                    <p class="mb-0">
+                        Carregue dois eventos com venda aberta e quatro contas fictícias.
+                    </p>
+                </div>
+                <form method="post" action="{{ url_for('load_examples') }}">
+                    <button class="btn btn-demo text-nowrap" type="submit">
+                        Carregar exemplos
+                    </button>
+                </form>
+            </div>
+            {% if load_error %}
+                <p class="alert alert-danger mt-3 mb-0" role="alert">{{ load_error }}</p>
+            {% elif load_result == "loaded" %}
+                <p class="alert alert-success mt-3 mb-0" role="status">
+                    Dados de demonstração carregados.
+                </p>
+            {% elif load_result == "existing" %}
+                <p class="alert alert-info mt-3 mb-0" role="status">
+                    Os dados de demonstração já estão disponíveis.
+                </p>
+            {% endif %}
+        </section>
+    {% endif %}
+
+    {% if entries %}
+        <ul class="row row-cols-1 row-cols-md-2 g-3 g-lg-4
+                   list-unstyled mb-0" aria-label="Eventos">
+            {% for entry in entries %}
+                {% set event = entry.event %}
+                {% set sale = entry.sale %}
+                {% set local_time = event.starts_at.astimezone() %}
+                <li class="col">
+                    <article class="card event-card h-100 rounded-3">
+                        <div class="card-body d-flex flex-column p-4">
+                            {% if sale is none %}
+                                <p class="sale-status sale-closed">Venda ainda fechada</p>
+                            {% elif sale.available_quantity == 0 %}
+                                <p class="sale-status sale-closed">Sem ingressos disponíveis</p>
+                            {% else %}
+                                <p class="sale-status sale-open">Venda aberta</p>
+                            {% endif %}
+                            <h2 class="h4 event-title">{{ event.name }}</h2>
+                            <p class="event-time mb-4">
+                                <time datetime="{{ local_time.isoformat() }}">
+                                    {{ local_time.strftime('%d/%m/%Y · %H:%M') }}
+                                </time>
+                            </p>
+                            <dl class="event-details mb-0 mt-auto">
+                                <dt>Preço por ingresso</dt>
+                                <dd>{{ event.price_cents | reais }}</dd>
+                                <dt>Limite por {{ 'titular' if sale and
+                                    sale.holder_verification_required else 'conta' }}</dt>
+                                <dd>{{ sale.account_limit if sale else event.account_limit }}</dd>
+                                {% if sale %}
+                                    <dt>Disponíveis</dt>
+                                    <dd>{{ sale.available_quantity }} de {{ sale.initial_capacity }}</dd>
+                                {% endif %}
+                            </dl>
+                        </div>
+                    </article>
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <div class="empty-catalog rounded-3 p-4 p-md-5">
+            <p class="mb-0">Nenhum evento cadastrado.</p>
+        </div>
+    {% endif %}
+{% endblock %}
