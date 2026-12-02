@@ -133,6 +133,20 @@ def _show_event_card(
                     on_click=sales_service.set_holder_verification,
                     args=(sale.id, not required),
                 )
+                nominal = sale.nominal_tickets_enabled
+                st.caption(
+                    "Ingressos nominais · "
+                    f"{'Ativados' if nominal else 'Desativados'}"
+                )
+                st.button(
+                    "Desativar ingressos nominais" if nominal
+                    else "Ativar ingressos nominais",
+                    key=f"nominal_tickets_{sale.id}",
+                    disabled=not required,
+                    help="A política exige verificação de titular.",
+                    on_click=sales_service.set_nominal_tickets,
+                    args=(sale.id, not nominal),
+                )
                 if required or sale.verification_count:
                     st.text(
                         f"Disponíveis {sale.available_quantity} · "

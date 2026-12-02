@@ -13,6 +13,8 @@ from ..domain.models import (
     ReviewDetails,
     SaleSession,
     Ticket,
+    TicketTransfer,
+    TransferRequest,
 )
 
 
@@ -49,6 +51,10 @@ class CatalogRepository(Protocol):
 
     def set_holder_verification(self, sale_id: str, required: bool) -> None:
         """Configure a exigência de verificação para a venda."""
+        ...
+
+    def set_nominal_tickets(self, sale_id: str, enabled: bool) -> None:
+        """Configure a política de ingresso nominal da venda."""
         ...
 
 
@@ -115,8 +121,30 @@ class OrderRepository(Protocol):
 
 
 class TicketRepository(Protocol):
-    """Consultas à carteira de ingressos."""
+    """Consultas e transferências de ingressos."""
 
     def list_tickets(self, holder_account_id: str) -> list[Ticket]:
         """Retorne os ingressos do titular consultado."""
+        ...
+
+    def list_order_tickets(
+        self, account_id: str, order_id: str,
+    ) -> list[Ticket]:
+        """Liste os ingressos emitidos para o pedido da conta."""
+        ...
+
+    def list_transfer_recipients(
+        self, source_account_id: str,
+    ) -> list[Account]:
+        """Liste contas verificadas de outros titulares."""
+        ...
+
+    def transfer_ticket(
+        self, request: TransferRequest, transferred_at: datetime,
+    ) -> TicketTransfer:
+        """Registre ou recupere a transferência do ingresso."""
+        ...
+
+    def list_transfers(self, account_id: str | None) -> list[TicketTransfer]:
+        """Liste as transferências da conta ou da bilheteria."""
         ...

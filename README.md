@@ -41,7 +41,9 @@ Na mesma área, **Ativar verificação de titular** aplica D3 aos próximos pedi
 
 Após verificar o titular, o checkout recalcula a cota e aplica a revisão por rede se ela estava ligada no envio. Uma falha, expiração ou passagem para a fila devolve a reserva ao saldo. Os pedidos em andamento seguem as regras vigentes no envio. Na administração, a venda mostra os saldos disponível, reservado e vendido e o número de pedidos que chegaram à verificação.
 
-O catálogo mostra preço, limite por conta e disponibilidade. O SQLite grava as contas, os eventos, as vendas, os pedidos, os ingressos e as revisões em `tmp/ticketing.sqlite3`. A bilheteria funciona sem chave do Groq.
+Com a verificação de titular ativa, **Ativar ingressos nominais** habilita a transferência oficial para a venda. Em **Meus ingressos**, o titular verificado pode escolher uma conta verificada de outro titular e transferir o ingresso uma vez pelo valor de face original, com pagamento simulado. O ingresso passa à carteira do destinatário e o pedido continua em nome de quem comprou. Em **Administração → Transferências**, consulte a origem, o destino, a data e o valor de cada repasse. Desativar a verificação de titular também desativa novos repasses da venda.
+
+O catálogo mostra preço, limite e disponibilidade. O SQLite grava os dados da bilheteria em `tmp/ticketing.sqlite3`. A bilheteria funciona sem chave do Groq.
 
 Para rodar a saudação dos agentes Agno, preencha `GROQ_API_KEY` no arquivo `.env` e use o comando abaixo. O repositório inclui um [modelo de configuração](.env.example).
 

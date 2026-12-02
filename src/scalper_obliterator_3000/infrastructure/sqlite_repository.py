@@ -19,6 +19,8 @@ from ..domain.models import (
     ReviewDetails,
     SaleSession,
     Ticket,
+    TicketTransfer,
+    TransferRequest,
 )
 from ..domain.policies import (
     NETWORK_REVIEW_WINDOW,
@@ -32,6 +34,7 @@ from .reservations import (
     expire_reservations,
     refresh_reservations,
 )
+from .ticket_transfers import apply_ticket_transfer, transfer_from_row
 
 
 class SQLiteTicketingRepository:
@@ -120,7 +123,8 @@ class SQLiteTicketingRepository:
                        available_quantity,
                        sale_balances.account_limit AS sale_limit,
                        network_review_enabled, holder_verification_required,
-                       reserved_quantity, verification_count
+                       reserved_quantity, verification_count,
+                       nominal_tickets_enabled
                 FROM events
                 LEFT JOIN sale_balances ON sale_balances.event_id = events.id
                 ORDER BY starts_at, name, events.id
@@ -153,6 +157,9 @@ class SQLiteTicketingRepository:
                     ),
                     reserved_quantity=catalog_row["reserved_quantity"],
                     verification_count=catalog_row["verification_count"],
+                    nominal_tickets_enabled=bool(
+                        catalog_row["nominal_tickets_enabled"]
+                    ),
                 )
             catalog_entries.append(CatalogEntry(event=event, sale=sale))
         return catalog_entries
@@ -190,6 +197,9 @@ class SQLiteTicketingRepository:
             sale["holder_verification_required"] = bool(
                 sale["holder_verification_required"]
             )
+            sale["nominal_tickets_enabled"] = bool(
+                sale["nominal_tickets_enabled"]
+            )
             return SaleSession(**sale)
 
     def set_network_review(self, sale_id: str, enabled: bool) -> None:
@@ -210,13 +220,32 @@ class SQLiteTicketingRepository:
         with closing(self._connect()) as connection, connection:
             update = connection.execute(
                 """
-                UPDATE sale_sessions SET holder_verification_required = ?
+                UPDATE sale_sessions
+                SET holder_verification_required = ?,
+                    nominal_tickets_enabled = CASE
+                        WHEN ? THEN nominal_tickets_enabled ELSE 0
+                    END
                 WHERE id = ?
                 """,
-                (required, sale_id),
+                (required, required, sale_id),
             )
             if update.rowcount == 0:
                 raise ValueError("Venda não encontrada.")
+
+    def set_nominal_tickets(self, sale_id: str, enabled: bool) -> None:
+        """Altere D4 respeitando a exigência de verificação."""
+        with closing(self._connect()) as connection, connection:
+            update = connection.execute(
+                """
+                UPDATE sale_sessions SET nominal_tickets_enabled = ?
+                WHERE id = ? AND (? = 0 OR holder_verification_required = 1)
+                """,
+                (enabled, sale_id, enabled),
+            )
+            if update.rowcount == 0:
+                raise ValueError(
+                    "Confirme a venda e ative a verificação de titular."
+                )
 
     def process_order(
         self,
@@ -510,17 +539,84 @@ class SQLiteTicketingRepository:
         with closing(self._connect()) as connection:
             ticket_rows = connection.execute(
                 """
-                SELECT tickets.id, tickets.order_id, tickets.holder_account_id,
-                       tickets.unit_number, sale_sessions.event_id
-                FROM tickets
-                JOIN orders ON orders.id = tickets.order_id
-                JOIN sale_sessions ON sale_sessions.id = orders.sale_id
-                WHERE tickets.holder_account_id = ?
-                ORDER BY orders.created_at DESC, orders.id, tickets.unit_number
+                SELECT * FROM ticket_details
+                WHERE holder_account_id = ?
+                ORDER BY ordered_at DESC, order_id, unit_number
                 """,
                 (holder_account_id,),
             ).fetchall()
-        return [Ticket(**dict(ticket_row)) for ticket_row in ticket_rows]
+        return [_ticket_from_row(row) for row in ticket_rows]
+
+    def list_order_tickets(
+        self, account_id: str, order_id: str,
+    ) -> list[Ticket]:
+        """Consulte os ingressos pelo pedido e comprador original."""
+        with closing(self._connect()) as connection:
+            rows = connection.execute(
+                """
+                SELECT * FROM ticket_details
+                WHERE purchaser_id = ? AND order_id = ?
+                ORDER BY unit_number
+                """,
+                (account_id, order_id),
+            ).fetchall()
+        return [_ticket_from_row(row) for row in rows]
+
+    def list_transfer_recipients(
+        self, source_account_id: str,
+    ) -> list[Account]:
+        """Busque contas verificadas de outros titulares."""
+        with closing(self._connect()) as connection:
+            rows = connection.execute(
+                """
+                SELECT destination.id, destination.display_name,
+                       destination.username
+                FROM accounts AS source
+                JOIN accounts AS destination
+                    ON destination.holder_code <> source.holder_code
+                WHERE source.id = ?
+                ORDER BY destination.username
+                """,
+                (source_account_id,),
+            ).fetchall()
+        return [Account(**dict(row)) for row in rows]
+
+    def transfer_ticket(
+        self, request: TransferRequest, transferred_at: datetime,
+    ) -> TicketTransfer:
+        """Aplique a troca de titular com trava de escrita."""
+        with closing(self._connect()) as connection, connection:
+            connection.execute("BEGIN IMMEDIATE")
+            return apply_ticket_transfer(connection, request, transferred_at)
+
+    def list_transfers(self, account_id: str | None) -> list[TicketTransfer]:
+        """Consulte o registro das transferências concluídas."""
+        with closing(self._connect()) as connection:
+            rows = connection.execute(
+                """
+                SELECT * FROM ticket_transfer_history
+                WHERE ? IS NULL OR source_account_id = ?
+                                OR destination_account_id = ?
+                ORDER BY transferred_at DESC, id DESC
+                """,
+                (account_id, account_id, account_id),
+            ).fetchall()
+        return [transfer_from_row(row) for row in rows]
+
+
+def _ticket_from_row(row: sqlite3.Row) -> Ticket:
+    """Converta a consulta em um ingresso com a titularidade atual."""
+    return Ticket(
+        id=row["id"],
+        order_id=row["order_id"],
+        event_id=row["event_id"],
+        holder_account_id=row["holder_account_id"],
+        unit_number=row["unit_number"],
+        face_value_cents=row["face_value_cents"],
+        is_nominal=bool(row["is_nominal"]),
+        holder_verified=bool(row["holder_verified"]),
+        already_transferred=bool(row["already_transferred"]),
+    )
 
 
 def _order_sale_state(

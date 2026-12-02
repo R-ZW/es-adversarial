@@ -49,3 +49,7 @@ class SalesService:
     def set_holder_verification(self, sale_id: str, required: bool) -> None:
         """Configure a verificação para os próximos pedidos."""
         self.repository.set_holder_verification(sale_id, required)
+
+    def set_nominal_tickets(self, sale_id: str, enabled: bool) -> None:
+        """Configure a política de ingressos nominais da venda."""
+        self.repository.set_nominal_tickets(sale_id, enabled)

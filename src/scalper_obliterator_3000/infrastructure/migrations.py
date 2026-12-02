@@ -8,6 +8,7 @@ def migrate_database(connection: sqlite3.Connection) -> None:
     """Aplique as migrações posteriores à emissão de ingressos."""
     _apply_migration(connection, 2, "002_network_review.sql")
     _apply_migration(connection, 3, "003_holder_verification.sql")
+    _apply_migration(connection, 4, "004_nominal_transfers.sql")
 
 
 def _apply_migration(

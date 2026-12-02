@@ -21,6 +21,9 @@ from scalper_obliterator_3000.presentation.events_view import (
     show_event_management,
 )
 from scalper_obliterator_3000.presentation.reviews_view import show_reviews
+from scalper_obliterator_3000.presentation.transfers_view import (
+    show_transfer_history,
+)
 from scalper_obliterator_3000.presentation.wallet_view import show_wallet
 
 
@@ -36,6 +39,7 @@ def main() -> None:
     sales_service = SalesService(repository)
     account_service = AccountService(repository)
     checkout_service = CheckoutService(repository)
+    ticket_service = TicketService(repository)
 
     selected_role = st.sidebar.radio(
         "Perfil",
@@ -44,10 +48,15 @@ def main() -> None:
     if selected_role == "Administração":
         st.text("Perfil ativo · Administração")
         admin_area = st.sidebar.radio(
-            "Área da administração", ("Eventos", "Fila de revisão"),
+            "Área da administração",
+            ("Eventos", "Fila de revisão", "Transferências"),
         )
         if admin_area == "Fila de revisão":
             show_reviews(sales_service, account_service, checkout_service)
+        elif admin_area == "Transferências":
+            show_transfer_history(
+                sales_service, account_service, ticket_service,
+            )
         else:
             show_event_management(sales_service)
         return
@@ -75,11 +84,11 @@ def main() -> None:
         show_order_history(
             sales_service,
             checkout_service,
-            TicketService(repository),
+            ticket_service,
             buyer.id,
         )
     elif buyer_area == "Meus ingressos":
-        show_wallet(sales_service, TicketService(repository), buyer.id)
+        show_wallet(sales_service, account_service, ticket_service, buyer.id)
     else:
         show_catalog(sales_service)
 

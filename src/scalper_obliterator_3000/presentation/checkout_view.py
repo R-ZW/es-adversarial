@@ -238,10 +238,11 @@ def _show_order_details(
 
     st.success(format_order_status(order))
     st.subheader("Ingressos deste pedido")
-    tickets = ticket_service.list_tickets(order.request.account_id)
+    tickets = ticket_service.list_order_tickets(request.account_id, request.id)
     for ticket in tickets:
-        if ticket.order_id == order.request.id:
-            st.text(f"Ingresso {ticket.unit_number} · {ticket.id}")
+        st.text(f"Ingresso {ticket.unit_number} · {ticket.id}")
+        if ticket.holder_account_id != request.account_id:
+            st.caption("Titularidade transferida pela bilheteria.")
 
 
 def _show_appeal_form(

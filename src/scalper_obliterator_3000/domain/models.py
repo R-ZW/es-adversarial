@@ -65,6 +65,7 @@ class SaleSession:
     holder_verification_required: bool = False
     reserved_quantity: int = 0
     verification_count: int = 0
+    nominal_tickets_enabled: bool = False
 
     @property
     def sold_quantity(self) -> int:
@@ -156,6 +157,30 @@ class Ticket:
     event_id: str
     holder_account_id: str
     unit_number: int
+    face_value_cents: int = 0
+    is_nominal: bool = False
+    holder_verified: bool = False
+    already_transferred: bool = False
+
+
+@dataclass(frozen=True)
+class TransferRequest:
+    """Solicitação de transferência com identificação para reenvio."""
+
+    id: str
+    ticket_id: str
+    source_account_id: str
+    destination_account_id: str
+
+
+@dataclass(frozen=True)
+class TicketTransfer:
+    """Transferência concluída e registrada pelo valor de face."""
+
+    request: TransferRequest
+    face_value_cents: int
+    transferred_at: datetime
+    event_id: str
 
 
 class ReviewDecision(StrEnum):
