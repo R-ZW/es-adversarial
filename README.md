@@ -59,6 +59,8 @@ Para conferir os papéis com dados fictícios, inicie com `--mode demo`, carregu
 
 Em **Administração**, cadastre um evento e clique em **Abrir venda** no cartão correspondente. Entre como comprador, abra o **Catálogo** e clique em **Comprar ingressos**. Escolha a quantidade, use **Revisar pedido** e confira o preço, o estoque disponível, a cota e o total antes de confirmar o pagamento simulado. A confirmação abre o resultado em **Meus pedidos**. Uma compra confirmada emite os ingressos em **Meus ingressos**. O pedido pode ser consultado novamente após atualizar a página ou reabrir a interface.
 
+**Pagamentos.** Compras e transferências usam pagamento simulado nos modos real e demonstração. O total da compra e o valor de face da transferência são valores do protótipo. A integração com um provedor de pagamento e a movimentação de dinheiro ficam fora do escopo da entrega.
+
 A apresentação e a validação de entrada seguem disponíveis no Streamlit durante a migração.
 
 ### Revisão por rede na interface web
@@ -79,7 +81,7 @@ No modo real, a conferência é presencial. O comprador mostra a tela do pedido 
 
 Em **Administração**, ative **Ingressos nominais** no cartão de uma venda com verificação de titular ativa. Em demonstração, use **Festival de Rua · Demo D3** e conclua um pedido de Lia com `titular-lia` e outro de Noel com `titular-noel`. Mantenha a rede fictícia padrão de cada conta. Na carteira de Lia, clique em **Transferir ingresso**, selecione Noel e revise o evento, o destinatário e o valor de face antes de confirmar.
 
-O mesmo ingresso passa à carteira do destinatário, e o pedido original mostra a troca de titularidade. O limite é de um repasse por ingresso. O repasse exige outro titular verificado e o ingresso precisa estar disponível para uso. No modo real, ambos os titulares precisam ter passado pela conferência documental. O pagamento é simulado nos dois modos nesta etapa. **Administração → Transferências** mostra evento, ingresso, origem, destino, valor e horário. Reenviar a confirmação recupera a transferência registrada.
+O mesmo ingresso passa à carteira do destinatário, e o pedido original mostra a troca de titularidade. O limite é de um repasse por ingresso. O repasse exige outro titular verificado e o ingresso precisa estar disponível para uso. No modo real, ambos os titulares precisam ter passado pela conferência documental. **Administração → Transferências** mostra evento, ingresso, origem, destino, valor e horário. Reenviar a confirmação recupera a transferência registrada.
 
 ### QR de entrada e portaria web
 
