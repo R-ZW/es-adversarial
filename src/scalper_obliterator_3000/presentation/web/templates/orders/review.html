@@ -17,9 +17,16 @@
             <dd>{{ sale.account_limit }}</dd>
             <dt>Quantidade</dt>
             <dd>{{ draft.quantity }}</dd>
+            {% if is_demo and draft.network_label %}
+                <dt>Rede fictícia</dt>
+                <dd class="text-break">{{ draft.network_label }}</dd>
+            {% endif %}
             <dt class="fw-semibold">Total</dt>
             <dd>{{ (event.price_cents * draft.quantity) | reais }}</dd>
         </dl>
+        {% if sale.network_review_enabled %}
+            <p class="text-body-secondary">A venda aplica revisão por rede.</p>
+        {% endif %}
         <p>Pagamento simulado</p>
         <form class="d-flex flex-wrap align-items-center gap-3" method="post"
               action="{{ url_for('review_order', order_id=draft.id) }}">

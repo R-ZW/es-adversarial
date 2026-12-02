@@ -1,7 +1,8 @@
 """Inicie a interface web local da bilheteria."""
 
-from argparse import ArgumentParser
+from argparse import ArgumentParser, ArgumentTypeError
 from getpass import GetPassWarning, getpass
+from ipaddress import ip_network
 from pathlib import Path
 from warnings import catch_warnings, simplefilter
 
@@ -33,6 +34,11 @@ def main() -> None:
         help="Porta local do servidor (padrão: 8000).",
     )
     parser.add_argument(
+        "--trusted-proxy", action="append", type=trusted_proxy_network,
+        metavar="IP_OU_CIDR", default=[],
+        help="IP ou rede de um proxy confiável. Pode ser repetido.",
+    )
+    parser.add_argument(
         "--data-dir",
         type=Path,
         default=Path(__file__).resolve().parents[1] / "tmp",
@@ -61,7 +67,20 @@ def main() -> None:
             parser.exit(1, f"Credenciais não configuradas. {error}\n")
         return
     app = create_app(options.mode, options.data_dir)
-    uvicorn.run(app, host="127.0.0.1", port=options.port, proxy_headers=False)
+    uvicorn.run(
+        app, host="127.0.0.1", port=options.port,
+        proxy_headers=bool(options.trusted_proxy),
+        forwarded_allow_ips=options.trusted_proxy,
+    )
+
+
+def trusted_proxy_network(value: str) -> str:
+    """Aceite somente endereços IP ou redes explícitas na configuração."""
+    try:
+        network = ip_network(value)
+    except ValueError as error:
+        raise ArgumentTypeError("Informe um IP ou uma rede CIDR.") from error
+    return str(network)
 
 
 def configure_credentials(

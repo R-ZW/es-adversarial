@@ -4,7 +4,10 @@
 {% block content %}
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
         <h1 class="catalog-title mb-0">Administração</h1>
-        <a class="btn btn-outline-secondary" href="{{ url_for('admission') }}">Abrir Portaria</a>
+        <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-outline-secondary" href="{{ url_for('reviews') }}">Fila de revisão</a>
+            <a class="btn btn-outline-secondary" href="{{ url_for('admission') }}">Abrir Portaria</a>
+        </div>
     </div>
 
     {% if error %}
@@ -13,6 +16,8 @@
         <p class="alert alert-success" role="status">Evento cadastrado. Abra a venda na lista abaixo.</p>
     {% elif result == "aberto" %}
         <p class="alert alert-success" role="status">Venda aberta.</p>
+    {% elif result == "politica" %}
+        <p class="alert alert-success" role="status">Revisão por rede atualizada.</p>
     {% endif %}
 
     <section class="empty-catalog rounded-3 p-4 mb-4" aria-labelledby="create-event">

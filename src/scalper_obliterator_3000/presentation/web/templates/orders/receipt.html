@@ -34,10 +34,32 @@
                     </li>
                 {% endfor %}
             </ul>
+        {% elif order.status == "in_review" %}
+            <p>O estoque será conferido na decisão da análise.</p>
         {% elif order.status == "refused" %}
             <p>Nenhum ingresso foi emitido para este pedido.</p>
         {% else %}
-            <p>Para acompanhar a verificação ou a revisão, abra este pedido no Streamlit.</p>
+            <p>Para concluir a verificação de titular, abra este pedido no Streamlit.</p>
+        {% endif %}
+        {% if appeal or order.status == "in_review" or error %}
+            <section class="border-top pt-3 mb-4" aria-labelledby="appeal-heading">
+                <h3 id="appeal-heading" class="h5">Contestação</h3>
+                {% if error %}
+                    <p class="alert alert-danger" role="alert">{{ error }}</p>
+                {% endif %}
+                {% if appeal %}
+                    <p class="text-body-secondary mb-1">Contestação enviada</p>
+                    <p class="text-break mb-0">{{ appeal }}</p>
+                {% elif order.status == "in_review" %}
+                    <form method="post" action="{{ url_for('appeal', order_id=order.request.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <label class="form-label" for="appeal">Mensagem da contestação</label>
+                        <textarea class="form-control mb-3" id="appeal" name="appeal"
+                                  rows="3" maxlength="280" required></textarea>
+                        <button class="btn btn-demo" type="submit">Enviar contestação</button>
+                    </form>
+                {% endif %}
+            </section>
         {% endif %}
         <div class="d-flex flex-wrap align-items-center gap-3">
             {% if tickets %}

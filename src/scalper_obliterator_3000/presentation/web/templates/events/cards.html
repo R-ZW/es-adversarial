@@ -41,8 +41,20 @@
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                                 <button class="btn btn-demo" type="submit">Abrir venda</button>
                             </form>
+                        {% elif manage_events %}
+                            <form class="mt-4" method="post"
+                                  action="{{ url_for('set_network_review', sale_id=sale.id) }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                <p class="mb-2">
+                                    Revisão por rede · {{ 'Ativada' if sale.network_review_enabled else 'Desativada' }}
+                                </p>
+                                <button class="btn btn-outline-secondary" type="submit"
+                                        name="enabled" value="{{ 'off' if sale.network_review_enabled else 'on' }}">
+                                    {{ 'Desativar revisão por rede' if sale.network_review_enabled else 'Ativar revisão por rede' }}
+                                </button>
+                            </form>
                         {% elif identity and identity.role == 'buyer' and sale and sale.available_quantity %}
-                            {% if sale.network_review_enabled or sale.holder_verification_required %}
+                            {% if sale.holder_verification_required %}
                                 <p class="text-body-secondary mt-4 mb-0">Compra pelo Streamlit</p>
                             {% else %}
                                 <div class="mt-4">

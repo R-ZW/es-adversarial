@@ -17,11 +17,14 @@ class SQLiteWebRepository(SQLiteTicketingRepository):
             connection.execute(
                 """
                 INSERT INTO web_order_drafts (
-                    id, account_id, sale_id, quantity
+                    id, account_id, sale_id, quantity, network_label
                 )
-                VALUES (?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?)
                 """,
-                (draft.id, draft.account_id, draft.sale_id, draft.quantity),
+                (
+                    draft.id, draft.account_id, draft.sale_id,
+                    draft.quantity, draft.network_label,
+                ),
             )
 
     def find_order_draft(
@@ -31,7 +34,8 @@ class SQLiteWebRepository(SQLiteTicketingRepository):
         with closing(self._connect()) as connection:
             row = connection.execute(
                 """
-                SELECT id, account_id, sale_id, quantity FROM web_order_drafts
+                SELECT id, account_id, sale_id, quantity, network_label
+                FROM web_order_drafts
                 WHERE id = ? AND account_id = ?
                 """,
                 (draft_id, account_id),

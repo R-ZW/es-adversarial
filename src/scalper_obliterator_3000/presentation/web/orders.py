@@ -1,5 +1,6 @@
 """Compra simulada, histórico e carteira da bilheteria web."""
 
+from dataclasses import replace
 from uuid import uuid4
 
 from starlette.concurrency import run_in_threadpool
@@ -12,12 +13,13 @@ from ...application.sales import SalesService
 from ...application.tickets import TicketService
 from ...domain.access import AccessRole
 from ...domain.models import Event, OrderRequest, SaleSession
+from ...domain.networks import fictional_network_label, ip_network_label
 from ...infrastructure.web_access import SQLiteWebRepository
 from .access import AccessPages
 from .forms import form_text, positive_integer
 
 POLICY_NOTICE = (
-    "Esta venda tem revisão por rede ou verificação de titular. "
+    "Esta venda exige verificação de titular. "
     "Use o Streamlit para concluir a compra durante a migração."
 )
 
@@ -42,9 +44,11 @@ class OrderPages:
 
     def begin(self, request: Request) -> Response:
         """Mostre as vendas e a quantidade para iniciar o pedido."""
-        self._buyer_id(request)
+        account_id = self._buyer_id(request)
         return self._begin_page(
             request, sale_id=request.query_params.get("venda", ""),
+            network_label=f"rede-{account_id[:8]}" if self.access.is_demo
+            else "",
         )
 
     async def prepare(self, request: Request) -> Response:
@@ -53,6 +57,9 @@ class OrderPages:
         form = await self.access.verified_form(request)
         sale_id = form_text(form, "sale_id")
         quantity = form_text(form, "quantity")
+        network_label = (
+            form_text(form, "network_label") if self.access.is_demo else ""
+        )
         sales = await run_in_threadpool(self._open_sales)
         selection = sales.get(sale_id)
         try:
@@ -63,11 +70,14 @@ class OrderPages:
             draft = OrderRequest(
                 uuid4().hex, account_id, sale_id,
                 positive_integer(quantity, "A quantidade"),
+                fictional_network_label(network_label) if self.access.is_demo
+                else None,
             )
         except ValueError as error:
             return await run_in_threadpool(
                 self._begin_page, request, sale_id=sale_id,
-                quantity=quantity, error=str(error),
+                quantity=quantity, network_label=network_label,
+                error=str(error),
             )
         await run_in_threadpool(self.drafts.add_order_draft, draft)
         return RedirectResponse(
@@ -93,10 +103,17 @@ class OrderPages:
         await self.access.verified_form(request)
         if not await run_in_threadpool(self._has_result, draft):
             await run_in_threadpool(self._checkout_sale, draft.sale_id)
+            order_request = replace(
+                draft, network_label=self._network_label(request, draft),
+            )
             try:
-                await run_in_threadpool(self.checkout.place_order, draft)
+                await run_in_threadpool(
+                    self.checkout.place_order, order_request,
+                )
             except ValueError as error:
-                raise HTTPException(409, str(error)) from error
+                # Outra confirmação pode ter registrado este rascunho.
+                if not await run_in_threadpool(self._has_result, draft):
+                    raise HTTPException(409, str(error)) from error
         return self._receipt_redirect(request, draft.id)
 
     def history(self, request: Request) -> Response:
@@ -115,6 +132,28 @@ class OrderPages:
 
     def receipt(self, request: Request) -> Response:
         """Abra o resultado do pedido e os ingressos emitidos para ele."""
+        return self._receipt_page(request)
+
+    async def appeal(self, request: Request) -> Response:
+        """Registre a contestação do comprador do pedido."""
+        account_id = await run_in_threadpool(self._buyer_id, request)
+        form = await self.access.verified_form(request)
+        order_id = request.path_params["order_id"]
+        try:
+            await run_in_threadpool(
+                self.checkout.submit_appeal, account_id, order_id,
+                form_text(form, "appeal"),
+            )
+        except ValueError as error:
+            return await run_in_threadpool(
+                self._receipt_page, request, error=str(error),
+            )
+        return self._receipt_redirect(request, order_id)
+
+    def _receipt_page(
+        self, request: Request, *, error: str | None = None,
+    ) -> Response:
+        """Monte o resultado do pedido e a contestação da conta."""
         account_id = self._buyer_id(request)
         order_id = request.path_params["order_id"]
         try:
@@ -125,7 +164,14 @@ class OrderPages:
         tickets = self.tickets.list_order_tickets(account_id, order_id)
         return self.access.page(
             request, "orders/receipt.html",
-            {"order": order, "event": event, "tickets": tickets},
+            {
+                "order": order,
+                "event": event,
+                "tickets": tickets,
+                "appeal": self.checkout.get_appeal(account_id, order_id),
+                "error": error,
+            },
+            status_code=422 if error else 200,
         )
 
     def wallet(self, request: Request) -> Response:
@@ -142,7 +188,7 @@ class OrderPages:
 
     def _begin_page(
         self, request: Request, *, sale_id: str, quantity: str = "1",
-        error: str | None = None,
+        network_label: str = "", error: str | None = None,
     ) -> Response:
         """Abra a seleção de vendas com os valores do formulário."""
         sales = self._open_sales()
@@ -161,6 +207,7 @@ class OrderPages:
                 "available": available,
                 "sale_id": sale_id,
                 "quantity": quantity,
+                "network_label": network_label,
                 "error": error,
                 "policy_notice": POLICY_NOTICE if blocked else None,
             },
@@ -200,6 +247,18 @@ class OrderPages:
             raise HTTPException(404, "Pedido indisponível para esta conta.")
         return draft
 
+    def _network_label(self, request: Request, draft: OrderRequest) -> str:
+        """Use a rede fictícia do resumo ou o IP observado na confirmação."""
+        if self.access.is_demo:
+            return draft.network_label or f"rede-{draft.account_id[:8]}"
+        host = request.client.host if request.client is not None else ""
+        try:
+            return ip_network_label(host)
+        except ValueError as error:
+            raise HTTPException(
+                400, "Não foi possível identificar o IP da conexão.",
+            ) from error
+
     def _has_result(self, draft: OrderRequest) -> bool:
         """Indique se o checkout já gravou o resultado deste rascunho."""
         try:
@@ -217,4 +276,4 @@ class OrderPages:
 
 def _requires_other_interface(sale: SaleSession) -> bool:
     """Identifique controles cujo fluxo ainda está em migração."""
-    return sale.network_review_enabled or sale.holder_verification_required
+    return sale.holder_verification_required

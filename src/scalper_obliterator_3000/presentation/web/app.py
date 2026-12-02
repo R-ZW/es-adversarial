@@ -27,6 +27,7 @@ from ..formatting import format_order_status, format_reais
 from .access import AccessPages
 from .events import EventPages
 from .orders import OrderPages
+from .reviews import ReviewPages
 
 
 class WebMode(StrEnum):
@@ -54,15 +55,17 @@ def create_app(mode: WebMode, data_directory: Path) -> Starlette:
     templates = Jinja2Templates(directory=web_directory / "templates")
     templates.env.filters["reais"] = format_reais
     templates.env.filters["order_status"] = format_order_status
+    accounts = AccountService(repository)
+    checkout = CheckoutService(repository)
     access = AccessPages(
-        AccessService(repository), AccountService(repository),
-        templates, is_demo,
+        AccessService(repository), accounts, templates, is_demo,
     )
     event_pages = EventPages(access, sales_service)
     order_pages = OrderPages(
-        access, sales_service, CheckoutService(repository),
+        access, sales_service, checkout,
         TicketService(repository), repository,
     )
+    review_pages = ReviewPages(access, sales_service, accounts, checkout)
 
     @asynccontextmanager
     async def lifespan(_: Starlette) -> AsyncIterator[None]:
@@ -112,12 +115,32 @@ def create_app(mode: WebMode, data_directory: Path) -> Starlette:
         ),
         Route("/pedidos", order_pages.history, name="orders"),
         Route("/pedidos/{order_id}", order_pages.receipt, name="receipt"),
+        Route(
+            "/pedidos/{order_id}/contestacao", order_pages.appeal,
+            methods=["POST"], name="appeal",
+        ),
         Route("/ingressos", order_pages.wallet, name="wallet"),
         Route("/administracao", event_pages.show, name="administration"),
         Route("/administracao", event_pages.create, methods=["POST"]),
         Route(
             "/administracao/eventos/{event_id}/abrir",
             event_pages.open_sale, methods=["POST"], name="open_sale",
+        ),
+        Route(
+            "/administracao/vendas/{sale_id}/revisao",
+            event_pages.set_network_review, methods=["POST"],
+            name="set_network_review",
+        ),
+        Route(
+            "/administracao/revisoes", review_pages.queue, name="reviews",
+        ),
+        Route(
+            "/administracao/revisoes/{order_id}", review_pages.detail,
+            name="review_detail",
+        ),
+        Route(
+            "/administracao/revisoes/{order_id}/decisao", review_pages.decide,
+            methods=["POST"], name="decide_review",
         ),
         Route(
             "/portaria", access.protected_page("Portaria", AccessRole.ADMIN),

@@ -29,6 +29,17 @@
                     <input class="form-control" id="quantity" name="quantity" type="number"
                            min="1" value="{{ quantity }}" required>
                 </div>
+                {% if is_demo %}
+                    <div class="mb-4">
+                        <label class="form-label" for="network-label">Rede fictícia</label>
+                        <input class="form-control" id="network-label" name="network_label"
+                               type="text" value="{{ network_label }}" maxlength="40"
+                               aria-describedby="network-help" required>
+                        <div class="form-text" id="network-help">
+                            Use o mesmo rótulo em duas contas para representar uma rede compartilhada.
+                        </div>
+                    </div>
+                {% endif %}
                 <button class="btn btn-demo" type="submit">Revisar pedido</button>
             </form>
         {% else %}

@@ -5,6 +5,12 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 
+from .networks import (
+    IP_LABEL_PREFIX,
+    fictional_network_label,
+    ip_network_label,
+)
+
 
 @dataclass(frozen=True)
 class Account:
@@ -120,12 +126,11 @@ class OrderRequest:
         if type(self.quantity) is not int or not 1 <= self.quantity < 2**63:
             raise ValueError("Informe uma quantidade inteira positiva.")
         if self.network_label is not None:
-            network_label = self.network_label.strip().lower()
-            if not re.fullmatch(r"[a-z0-9_-]{1,40}", network_label):
-                raise ValueError(
-                    "Use até 40 letras sem acento, números, hífens "
-                    "ou sublinhados para a rede fictícia."
-                )
+            label = self.network_label.strip().lower()
+            if label.startswith(IP_LABEL_PREFIX):
+                network_label = ip_network_label(label[len(IP_LABEL_PREFIX):])
+            else:
+                network_label = fictional_network_label(label)
             object.__setattr__(self, "network_label", network_label)
 
 

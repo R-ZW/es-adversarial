@@ -9,6 +9,7 @@ from ..application.checkout import CheckoutService
 from ..application.sales import SalesService
 from ..application.tickets import TicketService
 from ..domain.models import Order, OrderRequest, OrderStatus
+from ..domain.networks import fictional_network_label
 from .formatting import format_order_status, format_reais
 
 
@@ -81,7 +82,7 @@ def _show_order_draft(account_id: str, sale_id: str) -> None:
                     account_id=account_id,
                     sale_id=sale_id,
                     quantity=quantity,
-                    network_label=network_label,
+                    network_label=fictional_network_label(network_label),
                 )
             except ValueError as error:
                 st.error(str(error))

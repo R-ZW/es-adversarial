@@ -8,7 +8,7 @@ from ..application.accounts import AccountService
 from ..application.checkout import CheckoutService
 from ..application.sales import SalesService
 from ..domain.models import Order, OrderStatus, ReviewDecision
-from .formatting import format_order_status
+from .formatting import format_order_status, format_shared_network
 
 
 def show_reviews(
@@ -68,7 +68,8 @@ def _show_review(
     if order.network_review_enabled:
         st.caption("Controle no envio · Revisão por rede ativada")
     st.subheader("Sinal e histórico")
-    st.text(f"Rede fictícia compartilhada · {request.network_label}")
+    signal, value = format_shared_network(request.network_label)
+    st.text(f"{signal} · {value}")
     st.text(f"Pedido recebido em {_format_timestamp(order.created_at)}")
     if order.holder_verification_required:
         st.caption("Verificação de titular concluída antes da revisão.")

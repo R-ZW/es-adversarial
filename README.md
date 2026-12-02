@@ -59,7 +59,13 @@ Para conferir os papéis com dados fictícios, inicie com `--mode demo`, carregu
 
 Em **Administração**, cadastre um evento e clique em **Abrir venda** no cartão correspondente. Entre como comprador, abra o **Catálogo** e clique em **Comprar ingressos**. Escolha a quantidade, use **Revisar pedido** e confira o preço, o estoque disponível, a cota e o total antes de confirmar o pagamento simulado. A confirmação abre o resultado em **Meus pedidos**. Uma compra confirmada emite os ingressos em **Meus ingressos**. O pedido pode ser consultado novamente após atualizar a página ou reabrir a interface.
 
-Na migração atual, vendas que exigem revisão por rede ou verificação de titular, como os exemplos D2 e D3, continuam com compra pelo Streamlit. Para percorrer o checkout web, cadastre e abra uma venda própria em qualquer um dos modos. Use o Streamlit para completar também contestação, verificação, transferência e validação de entrada.
+Vendas com verificação de titular, como o exemplo D3, continuam com compra pelo Streamlit durante a migração. O Streamlit também oferece transferência e validação de entrada.
+
+### Revisão por rede na interface web
+
+Em **Administração**, use **Ativar revisão por rede** no cartão de uma venda. Em demonstração, essa opção já vem ativa em **Festival de Rua · Demo D2**. Confirme um pedido de uma unidade com cada uma de duas contas distintas na mesma venda, usando o mesmo valor em **Rede fictícia**, como `rede-praca`. Confirme os pedidos com até 60 segundos de diferença. O segundo pedido deve ficar em análise e o comprador pode contestá-lo em **Meus pedidos**. Em **Administração → Fila de revisão**, abra o pedido, consulte o sinal, a tentativa relacionada e a contestação, e registre a decisão com justificativa. Uma aprovação confere novamente a cota e o saldo. O pedido em análise fica sem reserva de estoque.
+
+No modo real, a aplicação registra o IP observado pelo servidor na confirmação do pedido. Sem proxy configurado, o IP vem da conexão e cabeçalhos de encaminhamento são ignorados. Atrás de um proxy que define esses cabeçalhos a partir da conexão, informe seu endereço ou sua rede com `--trusted-proxy IP_OU_CIDR`. A opção pode ser repetida. O sinal aparece no detalhe administrativo da revisão. [Configuração de proxies no Uvicorn](https://uvicorn.dev/deployment/#proxies-and-forwarded-headers)
 
 ### Bilheteria em Streamlit
 

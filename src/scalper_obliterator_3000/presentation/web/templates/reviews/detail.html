@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Revisão do pedido {{ order.request.id[:8] }}{% endblock %}
+
+{% block content %}
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <h1 class="catalog-title mb-0">Revisão do pedido {{ order.request.id[:8] }}</h1>
+        <a href="{{ url_for('reviews') }}">Voltar à fila</a>
+    </div>
+    <section class="empty-catalog rounded-3 p-4 mb-3" aria-labelledby="network-heading">
+        <h2 id="network-heading" class="h4 text-body">{{ event_name }}</h2>
+        <p class="mb-1">{{ buyers[order.request.account_id] }} · {{ order.request.quantity }} ingresso(s)</p>
+        <p class="mb-3 fw-semibold">{{ order | order_status }}</p>
+        <dl class="event-details mb-0">
+            <dt>{{ network_title }}</dt>
+            <dd class="text-break">{{ network_value }}</dd>
+            <dt>Recebido em</dt>
+            <dd>{{ order.created_at.astimezone().strftime('%d/%m/%Y %H:%M:%S') }}</dd>
+            <dt>Tentativa relacionada</dt>
+            <dd>
+                {% set matching = details.matching_order %}
+                Pedido {{ matching.request.id[:8] }} · {{ buyers[matching.request.account_id] }}
+                <span class="d-block text-body-secondary">
+                    {{ matching.created_at.astimezone().strftime('%d/%m/%Y %H:%M:%S') }}
+                    · {{ matching | order_status }}
+                </span>
+            </dd>
+        </dl>
+    </section>
+    <section class="empty-catalog rounded-3 p-4 mb-3" aria-labelledby="appeal-heading">
+        <h2 id="appeal-heading" class="h5 text-body">Contestação</h2>
+        {% if details.appeal_text %}
+            <p class="mb-1">Enviada em {{ details.appealed_at.astimezone().strftime('%d/%m/%Y %H:%M:%S') }}</p>
+            <p class="mb-0 text-break">{{ details.appeal_text }}</p>
+        {% else %}
+            <p class="mb-0">{{ 'Nenhuma contestação recebida.' if details.decision else 'Aguardando contestação do comprador.' }}</p>
+        {% endif %}
+    </section>
+    <section class="empty-catalog rounded-3 p-4" aria-labelledby="decision-heading">
+        <h2 id="decision-heading" class="h5 text-body">Decisão</h2>
+        {% if error %}
+            <p class="alert alert-danger" role="alert">{{ error }}</p>
+        {% endif %}
+        {% if details.decision %}
+            <p class="mb-1">{{ 'Aprovar' if details.decision == 'approve' else 'Recusar' }}
+                · {{ details.decided_at.astimezone().strftime('%d/%m/%Y %H:%M:%S') }}</p>
+            <p class="mb-0 text-break">{{ details.decision_note }}</p>
+        {% else %}
+            <form method="post" action="{{ url_for('decide_review', order_id=order.request.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <label class="form-label" for="review-note">Justificativa</label>
+                <textarea class="form-control mb-3" id="review-note" name="note"
+                          rows="3" maxlength="280" required>{{ note }}</textarea>
+                <div class="d-flex flex-wrap gap-2">
+                    <button class="btn btn-demo" type="submit" name="decision" value="approve">Aprovar</button>
+                    <button class="btn btn-outline-danger" type="submit" name="decision" value="reject">Recusar</button>
+                </div>
+            </form>
+        {% endif %}
+    </section>
+{% endblock %}

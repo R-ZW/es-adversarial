@@ -4,6 +4,7 @@ import re
 from decimal import Decimal
 
 from ..domain.models import Order, OrderStatus, RefusalReason
+from ..domain.networks import IP_LABEL_PREFIX
 
 
 def format_reais(price_cents: int) -> str:
@@ -41,3 +42,10 @@ def format_order_status(order: Order) -> str:
     if order.refusal_reason is RefusalReason.RESERVATION_EXPIRED:
         return "Reserva expirada"
     return "Pedido recusado após análise"
+
+
+def format_shared_network(label: str | None) -> tuple[str, str]:
+    """Descreva o sinal de rede para a revisão administrativa."""
+    if label and label.startswith(IP_LABEL_PREFIX):
+        return "IP compartilhado", label[len(IP_LABEL_PREFIX):]
+    return "Rede fictícia compartilhada", label or "Indisponível"

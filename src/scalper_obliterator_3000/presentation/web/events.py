@@ -74,6 +74,27 @@ class EventPages:
         )
         return RedirectResponse(location, status_code=303)
 
+    async def set_network_review(self, request: Request) -> Response:
+        """Altere a revisão por rede para os próximos pedidos da venda."""
+        await run_in_threadpool(
+            self.access.require_role, request, AccessRole.ADMIN,
+        )
+        form = await self.access.verified_form(request)
+        enabled = form_text(form, "enabled")
+        if enabled not in ("on", "off"):
+            raise HTTPException(422, "Selecione o estado da revisão por rede.")
+        sale_id = request.path_params["sale_id"]
+        try:
+            await run_in_threadpool(
+                self.sales.set_network_review, sale_id, enabled == "on",
+            )
+        except ValueError as error:
+            raise HTTPException(404, str(error)) from error
+        location = request.url_for("administration").include_query_params(
+            resultado="politica",
+        )
+        return RedirectResponse(location, status_code=303)
+
     def _render(
         self, request: Request, *,
         fields: dict[str, str] | None = None, error: str | None = None,

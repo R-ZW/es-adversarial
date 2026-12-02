@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Fila de revisão{% endblock %}
+
+{% block content %}
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <h1 class="catalog-title mb-0">Fila de revisão</h1>
+        <a href="{{ url_for('administration') }}">Voltar à Administração</a>
+    </div>
+    {% if orders %}
+        <ul class="list-group" aria-label="Pedidos em revisão ou concluídos">
+            {% for order in orders %}
+                <li class="list-group-item p-3 p-md-4">
+                    <a class="d-flex flex-column flex-md-row justify-content-between gap-2
+                              text-reset text-decoration-none"
+                       href="{{ url_for('review_detail', order_id=order.request.id) }}">
+                        <span>
+                            <strong>{{ sales[order.request.sale_id] }}</strong>
+                            <span class="d-block text-body-secondary">
+                                Pedido {{ order.request.id[:8] }} · {{ buyers[order.request.account_id] }}
+                            </span>
+                        </span>
+                        <span class="text-md-end">
+                            <span class="fw-semibold">{{ order | order_status }}</span>
+                            <span class="d-block text-body-secondary">
+                                {{ order.created_at.astimezone().strftime('%d/%m/%Y %H:%M:%S') }}
+                            </span>
+                        </span>
+                    </a>
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p class="empty-catalog rounded-3 p-4">Nenhum pedido foi encaminhado para revisão.</p>
+    {% endif %}
+{% endblock %}
