@@ -8,8 +8,8 @@ import streamlit as st
 from ..application.checkout import CheckoutService
 from ..application.sales import SalesService
 from ..application.tickets import TicketService
-from ..domain.models import Order, OrderRequest, OrderStatus, RefusalReason
-from .formatting import format_reais
+from ..domain.models import Order, OrderRequest, OrderStatus
+from .formatting import format_order_status, format_reais
 
 
 def show_checkout(
@@ -66,14 +66,24 @@ def _show_order_draft(account_id: str, sale_id: str) -> None:
     """Prepare a solicitação com a quantidade escolhida."""
     with st.form("order_quantity", enter_to_submit=False):
         quantity = st.number_input("Quantidade", min_value=1, step=1)
+        network_label = st.text_input(
+            "Rede fictícia",
+            value=f"rede-{account_id[:8]}",
+            max_chars=40,
+        )
         if st.form_submit_button("Revisar pedido", type="primary"):
-            st.session_state["checkout_request"] = OrderRequest(
-                id=uuid4().hex,
-                account_id=account_id,
-                sale_id=sale_id,
-                quantity=quantity,
-            )
-            st.rerun()
+            try:
+                st.session_state["checkout_request"] = OrderRequest(
+                    id=uuid4().hex,
+                    account_id=account_id,
+                    sale_id=sale_id,
+                    quantity=quantity,
+                    network_label=network_label,
+                )
+            except ValueError as error:
+                st.error(str(error))
+            else:
+                st.rerun()
 
 
 def _show_order_confirmation(
@@ -93,9 +103,11 @@ def _show_order_confirmation(
     else:
         submit_label = "Reenviar confirmação"
         reset_label = "Novo pedido"
-        status_label = _format_order_status(receipt)
+        status_label = format_order_status(receipt)
         if receipt.status is OrderStatus.CONFIRMED:
             st.success(status_label)
+        elif receipt.status is OrderStatus.IN_REVIEW:
+            st.info(status_label)
         else:
             st.error(status_label)
         st.text(f"Pedido · {_format_order_code(receipt.request.id)}")
@@ -148,7 +160,7 @@ def show_order_history(
                 ),
                 "Quantidade": order.request.quantity,
                 "Total solicitado": format_reais(order.total_cents),
-                "Resultado": _format_order_status(order),
+                "Resultado": format_order_status(order),
             }
             for order in orders
         ],
@@ -167,6 +179,7 @@ def show_order_history(
         _show_order_details(
             selected_order,
             event_names_by_sale[selected_order.request.sale_id],
+            checkout_service,
             ticket_service,
         )
 
@@ -179,6 +192,7 @@ def _format_order_code(order_id: str) -> str:
 def _show_order_details(
     order: Order,
     event_name: str,
+    checkout_service: CheckoutService,
     ticket_service: TicketService,
 ) -> None:
     """Exiba o desfecho e os ingressos da conta para o pedido."""
@@ -187,12 +201,25 @@ def _show_order_details(
     st.write(f"Quantidade solicitada · {order.request.quantity}")
     st.write(f"Total solicitado · {format_reais(order.total_cents)}")
 
+    request = order.request
+    appeal_text = checkout_service.get_appeal(request.account_id, request.id)
+    if appeal_text is not None:
+        st.caption("Contestação enviada")
+        st.text(appeal_text)
+
+    if order.status is OrderStatus.IN_REVIEW:
+        st.info(format_order_status(order))
+        st.caption("A análise não reserva ingressos.")
+        if appeal_text is None:
+            _show_appeal_form(checkout_service, request)
+        return
+
     if order.status is OrderStatus.REFUSED:
-        st.error(_format_order_status(order))
+        st.error(format_order_status(order))
         st.caption("Nenhum ingresso foi emitido para este pedido.")
         return
 
-    st.success(_format_order_status(order))
+    st.success(format_order_status(order))
     st.subheader("Ingressos deste pedido")
     tickets = ticket_service.list_tickets(order.request.account_id)
     for ticket in tickets:
@@ -200,10 +227,18 @@ def _show_order_details(
             st.text(f"Ingresso {ticket.unit_number} · {ticket.id}")
 
 
-def _format_order_status(order: Order) -> str:
-    """Descreva o resultado da tentativa para o comprador."""
-    if order.status is OrderStatus.CONFIRMED:
-        return "Compra confirmada"
-    if order.refusal_reason is RefusalReason.ACCOUNT_LIMIT:
-        return "Pedido recusado por exceder o limite da conta"
-    return "Pedido recusado por falta de ingressos"
+def _show_appeal_form(
+    checkout_service: CheckoutService, request: OrderRequest,
+) -> None:
+    """Colete a contestação de um pedido em análise."""
+    with st.form(f"appeal_{request.id}", enter_to_submit=False):
+        appeal_text = st.text_area("Mensagem da contestação", max_chars=280)
+        if st.form_submit_button("Enviar contestação"):
+            try:
+                checkout_service.submit_appeal(
+                    request.account_id, request.id, appeal_text,
+                )
+            except ValueError as error:
+                st.error(str(error))
+            else:
+                st.rerun()

@@ -105,6 +105,19 @@ def _show_event_card(
                 f"**Venda aberta** · {sale.available_quantity} de "
                 f"{sale.initial_capacity} disponíveis"
             )
+            if allow_opening_sale:
+                enabled = sale.network_review_enabled
+                st.caption(
+                    "Revisão por rede compartilhada · "
+                    f"{'Ativada' if enabled else 'Desativada'}"
+                )
+                st.button(
+                    "Desativar revisão por rede" if enabled
+                    else "Ativar revisão por rede",
+                    key=f"network_review_{sale.id}",
+                    on_click=sales_service.set_network_review,
+                    args=(sale.id, not enabled),
+                )
         elif allow_opening_sale:
             st.write(
                 "Venda ainda fechada · "

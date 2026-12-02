@@ -35,7 +35,9 @@ Na barra lateral, escolha **Visitante** para consultar o catálogo ou **Comprado
 
 Com uma conta selecionada, abra **Comprar ingressos**, escolha um evento com venda aberta e revise o pedido antes de confirmar o pagamento simulado. Em **Meus pedidos**, consulte o histórico e selecione um pedido para ver seu resultado e os ingressos emitidos. A carteira **Meus ingressos** reúne os ingressos da conta. A cota soma os ingressos confirmados da conta na mesma venda.
 
-O catálogo mostra preço, limite por conta e disponibilidade. O SQLite grava as contas, os eventos, as vendas, os pedidos e os ingressos em `tmp/ticketing.sqlite3`. A bilheteria funciona sem chave do Groq.
+Em **Administração → Eventos**, ative a **revisão por rede** na venda que deseja acompanhar. Duas contas com tentativas na mesma venda e na mesma rede fictícia em até 60 segundos podem gerar uma **compra em análise**. O comprador pode contestar pelo detalhe em **Meus pedidos**. A administração consulta o sinal e a contestação na **Fila de revisão** e registra sua decisão com justificativa. A análise não reserva estoque. Uma aprovação verifica novamente a cota e a disponibilidade antes de emitir os ingressos.
+
+O catálogo mostra preço, limite por conta e disponibilidade. O SQLite grava as contas, os eventos, as vendas, os pedidos, os ingressos e as revisões em `tmp/ticketing.sqlite3`. A bilheteria funciona sem chave do Groq.
 
 Para rodar a saudação dos agentes Agno, preencha `GROQ_API_KEY` no arquivo `.env` e use o comando abaixo. O repositório inclui um [modelo de configuração](.env.example).
 

@@ -41,3 +41,7 @@ class SalesService:
     def open_manual_sale(self, event_id: str) -> SaleSession:
         """Abra a venda manual ou recupere a sessão já existente."""
         return self.repository.open_manual_sale(event_id, uuid4().hex)
+
+    def set_network_review(self, sale_id: str, enabled: bool) -> None:
+        """Configure a revisão por rede para os próximos pedidos."""
+        self.repository.set_network_review(sale_id, enabled)

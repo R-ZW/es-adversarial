@@ -20,6 +20,7 @@ from scalper_obliterator_3000.presentation.events_view import (
     show_catalog,
     show_event_management,
 )
+from scalper_obliterator_3000.presentation.reviews_view import show_reviews
 from scalper_obliterator_3000.presentation.wallet_view import show_wallet
 
 
@@ -33,6 +34,8 @@ def main() -> None:
     repository = SQLiteTicketingRepository(database_path)
     repository.initialize()
     sales_service = SalesService(repository)
+    account_service = AccountService(repository)
+    checkout_service = CheckoutService(repository)
 
     selected_role = st.sidebar.radio(
         "Perfil",
@@ -40,12 +43,18 @@ def main() -> None:
     )
     if selected_role == "Administração":
         st.text("Perfil ativo · Administração")
-        show_event_management(sales_service)
+        admin_area = st.sidebar.radio(
+            "Área da administração", ("Eventos", "Fila de revisão"),
+        )
+        if admin_area == "Fila de revisão":
+            show_reviews(sales_service, account_service, checkout_service)
+        else:
+            show_event_management(sales_service)
         return
 
     buyer = None
     if selected_role == "Comprador":
-        buyer = select_buyer(AccountService(repository))
+        buyer = select_buyer(account_service)
 
     if buyer is None:
         st.text("Perfil ativo · Visitante")
@@ -60,7 +69,6 @@ def main() -> None:
         "Área do comprador",
         ("Catálogo", "Comprar ingressos", "Meus pedidos", "Meus ingressos"),
     )
-    checkout_service = CheckoutService(repository)
     if buyer_area == "Comprar ingressos":
         show_checkout(sales_service, checkout_service, buyer.id)
     elif buyer_area == "Meus pedidos":

@@ -14,10 +14,13 @@ from ..domain.models import (
     OrderRequest,
     OrderStatus,
     RefusalReason,
+    ReviewDecision,
+    ReviewDetails,
     SaleSession,
     Ticket,
 )
-from ..domain.policies import evaluate_order
+from ..domain.policies import NETWORK_REVIEW_WINDOW, evaluate_order
+from .migrations import migrate_network_review
 
 
 class SQLiteTicketingRepository:
@@ -32,9 +35,11 @@ class SQLiteTicketingRepository:
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
         schema_path = Path(__file__).with_name("schema.sql")
         schema = schema_path.read_text(encoding="utf-8")
-        with closing(self._connect()) as connection, connection:
+        with closing(self._connect()) as connection:
             connection.executescript(schema)
-            _backfill_tickets(connection)
+            with connection:
+                _backfill_tickets(connection)
+            migrate_network_review(connection)
 
     def _connect(self) -> sqlite3.Connection:
         """Abra uma conexão com chaves estrangeiras habilitadas."""
@@ -96,7 +101,8 @@ class SQLiteTicketingRepository:
                 """
                 SELECT events.*, sale_sessions.id AS sale_id, initial_capacity,
                        available_quantity,
-                       sale_sessions.account_limit AS sale_limit
+                       sale_sessions.account_limit AS sale_limit,
+                       sale_sessions.network_review_enabled
                 FROM events
                 LEFT JOIN sale_sessions ON sale_sessions.event_id = events.id
                 ORDER BY starts_at, name, events.id
@@ -121,6 +127,9 @@ class SQLiteTicketingRepository:
                     initial_capacity=catalog_row["initial_capacity"],
                     available_quantity=catalog_row["available_quantity"],
                     account_limit=catalog_row["sale_limit"],
+                    network_review_enabled=bool(
+                        catalog_row["network_review_enabled"]
+                    ),
                 )
             catalog_entries.append(CatalogEntry(event=event, sale=sale))
         return catalog_entries
@@ -144,14 +153,31 @@ class SQLiteTicketingRepository:
             sale_row = connection.execute(
                 """
                 SELECT id, event_id, initial_capacity, available_quantity,
-                       account_limit
+                       account_limit, network_review_enabled
                 FROM sale_sessions WHERE event_id = ?
                 """,
                 (event_id,),
             ).fetchone()
             if sale_row is None:
                 raise ValueError("Evento não encontrado.")
-            return SaleSession(**dict(sale_row))
+            sale = dict(sale_row)
+            sale["network_review_enabled"] = bool(
+                sale["network_review_enabled"]
+            )
+            return SaleSession(**sale)
+
+    def set_network_review(self, sale_id: str, enabled: bool) -> None:
+        """Configure o controle para novas tentativas da venda."""
+        with closing(self._connect()) as connection, connection:
+            update = connection.execute(
+                """
+                UPDATE sale_sessions SET network_review_enabled = ?
+                WHERE id = ?
+                """,
+                (enabled, sale_id),
+            )
+            if update.rowcount == 0:
+                raise ValueError("Venda não encontrada.")
 
     def process_order(
         self,
@@ -173,43 +199,25 @@ class SQLiteTicketingRepository:
                     )
                 return existing_order
 
-            sale_row = connection.execute(
-                """
-                SELECT events.price_cents, sale_sessions.account_limit,
-                       sale_sessions.available_quantity,
-                       (SELECT COALESCE(SUM(quantity), 0)
-                        FROM orders
-                        WHERE sale_id = sale_sessions.id
-                          AND account_id = accounts.id
-                          AND status = 'confirmed') AS purchased_quantity
-                FROM sale_sessions
-                JOIN events ON events.id = sale_sessions.event_id
-                JOIN accounts ON accounts.id = ?
-                WHERE sale_sessions.id = ?
-                """,
-                (request.account_id, request.sale_id),
-            ).fetchone()
-            if sale_row is None:
-                raise ValueError("Conta ou venda indisponível.")
+            sale_row = _order_sale_state(connection, request)
+            network_review_enabled = bool(sale_row["network_review_enabled"])
+            if network_review_enabled and request.network_label is None:
+                raise ValueError("Informe a rede fictícia da compra.")
 
-            refusal_reason = evaluate_order(
-                requested_quantity=request.quantity,
-                purchased_quantity=sale_row["purchased_quantity"],
-                account_limit=sale_row["account_limit"],
-                available_quantity=sale_row["available_quantity"],
-            )
-            if refusal_reason is None:
-                status = OrderStatus.CONFIRMED
-                connection.execute(
-                    """
-                    UPDATE sale_sessions
-                    SET available_quantity = available_quantity - ?
-                    WHERE id = ?
-                    """,
-                    (request.quantity, request.sale_id),
+            refusal_reason = _check_sale_limits(sale_row, request.quantity)
+            matching_order_id = None
+            if refusal_reason is not None:
+                status = OrderStatus.REFUSED
+            elif network_review_enabled:
+                matching_order_id = _find_network_match(
+                    connection, request, created_at,
+                )
+                status = (
+                    OrderStatus.IN_REVIEW if matching_order_id
+                    else OrderStatus.CONFIRMED
                 )
             else:
-                status = OrderStatus.REFUSED
+                status = OrderStatus.CONFIRMED
 
             order = Order(
                 request=request,
@@ -217,14 +225,16 @@ class SQLiteTicketingRepository:
                 status=status,
                 refusal_reason=refusal_reason,
                 created_at=created_at,
+                network_review_enabled=network_review_enabled,
             )
             connection.execute(
                 """
                 INSERT INTO orders (
                     id, account_id, sale_id, quantity, unit_price_cents,
-                    status, refusal_reason, created_at
+                    status, refusal_reason, created_at, network_label,
+                    network_review_enabled
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     request.id,
@@ -235,10 +245,20 @@ class SQLiteTicketingRepository:
                     order.status,
                     order.refusal_reason,
                     order.created_at.isoformat(),
+                    request.network_label,
+                    order.network_review_enabled,
                 ),
             )
             if order.status is OrderStatus.CONFIRMED:
-                _issue_tickets(connection, request)
+                _confirm_order(connection, request)
+            elif matching_order_id is not None:
+                connection.execute(
+                    """
+                    INSERT INTO order_reviews (order_id, matching_order_id)
+                    VALUES (?, ?)
+                    """,
+                    (request.id, matching_order_id),
+                )
             return order
 
     def list_orders(self, account_id: str) -> list[Order]:
@@ -253,6 +273,128 @@ class SQLiteTicketingRepository:
                 (account_id,),
             ).fetchall()
         return [_order_from_row(order_row) for order_row in order_rows]
+
+    def list_review_orders(self) -> list[Order]:
+        """Liste as revisões pendentes antes das revisões concluídas."""
+        with closing(self._connect()) as connection:
+            rows = connection.execute(
+                """
+                SELECT orders.* FROM orders
+                JOIN order_reviews ON order_reviews.order_id = orders.id
+                ORDER BY (status = 'in_review') DESC, created_at DESC, id
+                """
+            ).fetchall()
+        return [_order_from_row(row) for row in rows]
+
+    def get_review_details(self, order_id: str) -> ReviewDetails:
+        """Recupere a tentativa relacionada e o histórico da análise."""
+        with closing(self._connect()) as connection:
+            review_row = _load_review(connection, order_id)
+            matching_row = connection.execute(
+                "SELECT * FROM orders WHERE id = ?",
+                (review_row["matching_order_id"],),
+            ).fetchone()
+
+        return ReviewDetails(
+            matching_order=_order_from_row(matching_row),
+            appeal_text=review_row["appeal_text"],
+            appealed_at=_parse_optional_timestamp(review_row["appealed_at"]),
+            decision=(
+                ReviewDecision(review_row["decision"])
+                if review_row["decision"] else None
+            ),
+            decision_note=review_row["decision_note"],
+            decided_at=_parse_optional_timestamp(review_row["decided_at"]),
+        )
+
+    def get_appeal(self, account_id: str, order_id: str) -> str | None:
+        """Leia a contestação vinculada à conta fornecida."""
+        with closing(self._connect()) as connection:
+            review_row = connection.execute(
+                """
+                SELECT order_reviews.appeal_text
+                FROM order_reviews
+                JOIN orders ON orders.id = order_reviews.order_id
+                WHERE orders.id = ? AND orders.account_id = ?
+                """,
+                (order_id, account_id),
+            ).fetchone()
+        return review_row["appeal_text"] if review_row else None
+
+    def submit_appeal(
+        self,
+        account_id: str,
+        order_id: str,
+        appeal_text: str,
+        appealed_at: datetime,
+    ) -> None:
+        """Registre uma contestação por pedido pendente da conta."""
+        with closing(self._connect()) as connection, connection:
+            connection.execute("BEGIN IMMEDIATE")
+            review_row = _load_review(connection, order_id)
+            if review_row["account_id"] != account_id:
+                raise ValueError("Pedido indisponível para esta conta.")
+            if review_row["appeal_text"] == appeal_text:
+                return
+            if review_row["status"] != OrderStatus.IN_REVIEW:
+                raise ValueError("A análise deste pedido já foi encerrada.")
+            if review_row["appeal_text"] is not None:
+                raise ValueError("Este pedido já tem uma contestação.")
+            connection.execute(
+                """
+                UPDATE order_reviews SET appeal_text = ?, appealed_at = ?
+                WHERE order_id = ?
+                """,
+                (appeal_text, appealed_at.isoformat(), order_id),
+            )
+
+    def decide_review(
+        self,
+        order_id: str,
+        decision: ReviewDecision,
+        note: str,
+        decided_at: datetime,
+    ) -> Order:
+        """Conclua a revisão e emita os ingressos aprovados."""
+        with closing(self._connect()) as connection, connection:
+            connection.execute("BEGIN IMMEDIATE")
+            review_row = _load_review(connection, order_id)
+            order = _order_from_row(review_row)
+            if order.status is not OrderStatus.IN_REVIEW:
+                if review_row["decision"] == decision:
+                    return order
+                raise ValueError("A análise deste pedido já foi encerrada.")
+
+            if decision is ReviewDecision.APPROVE:
+                sale_row = _order_sale_state(connection, order.request)
+                refusal_reason = _check_sale_limits(
+                    sale_row, order.request.quantity,
+                )
+            else:
+                refusal_reason = RefusalReason.REVIEW_REJECTED
+            status = (
+                OrderStatus.CONFIRMED if refusal_reason is None
+                else OrderStatus.REFUSED
+            )
+            updated_row = connection.execute(
+                """
+                UPDATE orders SET status = ?, refusal_reason = ?
+                WHERE id = ?
+                RETURNING *
+                """,
+                (status, refusal_reason, order_id),
+            ).fetchone()
+            connection.execute(
+                """
+                UPDATE order_reviews
+                SET decision = ?, decision_note = ?, decided_at = ?
+                WHERE order_id = ?
+                """,
+                (decision, note, decided_at.isoformat(), order_id),
+            )
+            if status is OrderStatus.CONFIRMED:
+                _confirm_order(connection, order.request)
+            return _order_from_row(updated_row)
 
     def list_tickets(self, holder_account_id: str) -> list[Ticket]:
         """Consulte os ingressos pelo titular atual."""
@@ -270,6 +412,110 @@ class SQLiteTicketingRepository:
                 (holder_account_id,),
             ).fetchall()
         return [Ticket(**dict(ticket_row)) for ticket_row in ticket_rows]
+
+
+def _order_sale_state(
+    connection: sqlite3.Connection,
+    request: OrderRequest,
+) -> sqlite3.Row:
+    """Leia o estoque e a quantidade confirmada para a conta."""
+    sale_row = connection.execute(
+        """
+        SELECT events.price_cents, sale_sessions.account_limit,
+               sale_sessions.available_quantity,
+               sale_sessions.network_review_enabled,
+               (SELECT COALESCE(SUM(quantity), 0)
+                FROM orders
+                WHERE sale_id = sale_sessions.id
+                  AND account_id = accounts.id
+                  AND status = 'confirmed') AS purchased_quantity
+        FROM sale_sessions
+        JOIN events ON events.id = sale_sessions.event_id
+        JOIN accounts ON accounts.id = ?
+        WHERE sale_sessions.id = ?
+        """,
+        (request.account_id, request.sale_id),
+    ).fetchone()
+    if sale_row is None:
+        raise ValueError("Conta ou venda indisponível.")
+    return sale_row
+
+
+def _check_sale_limits(
+    sale_row: sqlite3.Row,
+    quantity: int,
+) -> RefusalReason | None:
+    """Aplique as regras de cota e estoque."""
+    return evaluate_order(
+        requested_quantity=quantity,
+        purchased_quantity=sale_row["purchased_quantity"],
+        account_limit=sale_row["account_limit"],
+        available_quantity=sale_row["available_quantity"],
+    )
+
+
+def _find_network_match(
+    connection: sqlite3.Connection,
+    request: OrderRequest,
+    created_at: datetime,
+) -> str | None:
+    """Encontre outra conta na mesma rede dentro da janela da venda."""
+    matching_row = connection.execute(
+        """
+        SELECT id FROM orders
+        WHERE sale_id = ? AND network_label = ? AND account_id <> ?
+          AND created_at BETWEEN ? AND ?
+        ORDER BY created_at DESC, id LIMIT 1
+        """,
+        (
+            request.sale_id,
+            request.network_label,
+            request.account_id,
+            (created_at - NETWORK_REVIEW_WINDOW).isoformat(),
+            (created_at + NETWORK_REVIEW_WINDOW).isoformat(),
+        ),
+    ).fetchone()
+    return matching_row["id"] if matching_row else None
+
+
+def _load_review(
+    connection: sqlite3.Connection, order_id: str,
+) -> sqlite3.Row:
+    """Recupere o pedido e seu registro de revisão."""
+    review_row = connection.execute(
+        """
+        SELECT orders.*, order_reviews.matching_order_id,
+               order_reviews.appeal_text, order_reviews.appealed_at,
+               order_reviews.decision, order_reviews.decision_note,
+               order_reviews.decided_at
+        FROM orders
+        JOIN order_reviews ON order_reviews.order_id = orders.id
+        WHERE orders.id = ?
+        """,
+        (order_id,),
+    ).fetchone()
+    if review_row is None:
+        raise ValueError("Revisão não encontrada.")
+    return review_row
+
+
+def _confirm_order(
+    connection: sqlite3.Connection, request: OrderRequest,
+) -> None:
+    """Baixe o estoque e emita ingressos na transação da confirmação."""
+    connection.execute(
+        """
+        UPDATE sale_sessions SET available_quantity = available_quantity - ?
+        WHERE id = ?
+        """,
+        (request.quantity, request.sale_id),
+    )
+    _issue_tickets(connection, request)
+
+
+def _parse_optional_timestamp(timestamp: str | None) -> datetime | None:
+    """Converta uma data de revisão quando houver registro."""
+    return datetime.fromisoformat(timestamp) if timestamp else None
 
 
 def _backfill_tickets(connection: sqlite3.Connection) -> None:
@@ -319,6 +565,7 @@ def _order_from_row(order_row: sqlite3.Row) -> Order:
             account_id=order_row["account_id"],
             sale_id=order_row["sale_id"],
             quantity=order_row["quantity"],
+            network_label=order_row["network_label"],
         ),
         unit_price_cents=order_row["unit_price_cents"],
         status=OrderStatus(order_row["status"]),
@@ -326,4 +573,5 @@ def _order_from_row(order_row: sqlite3.Row) -> Order:
             RefusalReason(refusal_reason) if refusal_reason else None
         ),
         created_at=datetime.fromisoformat(order_row["created_at"]),
+        network_review_enabled=bool(order_row["network_review_enabled"]),
     )

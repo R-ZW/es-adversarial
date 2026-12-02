@@ -9,6 +9,8 @@ from ..domain.models import (
     Event,
     Order,
     OrderRequest,
+    ReviewDecision,
+    ReviewDetails,
     SaleSession,
     Ticket,
 )
@@ -41,6 +43,10 @@ class CatalogRepository(Protocol):
         """Crie a venda manual ou devolva a sessão existente."""
         ...
 
+    def set_network_review(self, sale_id: str, enabled: bool) -> None:
+        """Ative ou desative a revisão de rede da venda."""
+        ...
+
 
 class OrderRepository(Protocol):
     """Operações que preservam a consistência dos pedidos e do saldo."""
@@ -55,6 +61,38 @@ class OrderRepository(Protocol):
 
     def list_orders(self, account_id: str) -> list[Order]:
         """Retorne os pedidos pertencentes à conta consultada."""
+        ...
+
+    def list_review_orders(self) -> list[Order]:
+        """Liste os pedidos que passaram pelo fluxo de revisão."""
+        ...
+
+    def get_review_details(self, order_id: str) -> ReviewDetails:
+        """Consulte o sinal, a contestação e a decisão."""
+        ...
+
+    def get_appeal(self, account_id: str, order_id: str) -> str | None:
+        """Consulte a contestação de um pedido da própria conta."""
+        ...
+
+    def submit_appeal(
+        self,
+        account_id: str,
+        order_id: str,
+        appeal_text: str,
+        appealed_at: datetime,
+    ) -> None:
+        """Registre a contestação do pedido em análise."""
+        ...
+
+    def decide_review(
+        self,
+        order_id: str,
+        decision: ReviewDecision,
+        note: str,
+        decided_at: datetime,
+    ) -> Order:
+        """Conclua a análise e devolva o pedido atualizado."""
         ...
 
 

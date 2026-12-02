@@ -61,6 +61,7 @@ class SaleSession:
     initial_capacity: int
     available_quantity: int
     account_limit: int
+    network_review_enabled: bool = False
 
 
 @dataclass(frozen=True)
@@ -76,6 +77,7 @@ class OrderStatus(StrEnum):
 
     CONFIRMED = "confirmed"
     REFUSED = "refused"
+    IN_REVIEW = "in_review"
 
 
 class RefusalReason(StrEnum):
@@ -83,6 +85,7 @@ class RefusalReason(StrEnum):
 
     ACCOUNT_LIMIT = "account_limit"
     INSUFFICIENT_STOCK = "insufficient_stock"
+    REVIEW_REJECTED = "review_rejected"
 
 
 @dataclass(frozen=True)
@@ -93,11 +96,20 @@ class OrderRequest:
     account_id: str
     sale_id: str
     quantity: int
+    network_label: str | None = None
 
     def __post_init__(self) -> None:
         """Valide a quantidade representável pelo banco."""
         if type(self.quantity) is not int or not 1 <= self.quantity < 2**63:
             raise ValueError("Informe uma quantidade inteira positiva.")
+        if self.network_label is not None:
+            network_label = self.network_label.strip().lower()
+            if not re.fullmatch(r"[a-z0-9_-]{1,40}", network_label):
+                raise ValueError(
+                    "Use até 40 letras sem acento, números, hífens "
+                    "ou sublinhados para a rede fictícia."
+                )
+            object.__setattr__(self, "network_label", network_label)
 
 
 @dataclass(frozen=True)
@@ -109,6 +121,7 @@ class Order:
     status: OrderStatus
     refusal_reason: RefusalReason | None
     created_at: datetime
+    network_review_enabled: bool = False
 
     @property
     def total_cents(self) -> int:
@@ -125,3 +138,22 @@ class Ticket:
     event_id: str
     holder_account_id: str
     unit_number: int
+
+
+class ReviewDecision(StrEnum):
+    """Decisões disponíveis à administração de uma revisão."""
+
+    APPROVE = "approve"
+    REJECT = "reject"
+
+
+@dataclass(frozen=True)
+class ReviewDetails:
+    """Sinal observado, contestação e decisão registradas na revisão."""
+
+    matching_order: Order
+    appeal_text: str | None
+    appealed_at: datetime | None
+    decision: ReviewDecision | None
+    decision_note: str | None
+    decided_at: datetime | None

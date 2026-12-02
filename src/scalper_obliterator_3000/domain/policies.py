@@ -1,6 +1,10 @@
 """Regras de aceitação de um pedido na venda."""
 
+from datetime import timedelta
+
 from .models import RefusalReason
+
+NETWORK_REVIEW_WINDOW = timedelta(seconds=60)
 
 
 def evaluate_order(
