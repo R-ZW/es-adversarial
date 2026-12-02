@@ -1,0 +1,163 @@
+{% macro order_link(order_id) %}
+    {% if order_id in order_rounds %}
+        <a href="{{ url_for('simulation_run', run_id=run.session.id).include_query_params(rodada=order_rounds[order_id]) }}#pedido-{{ order_id }}">
+            Pedido {{ order_id[:8] }}
+        </a>
+    {% else %}
+        <code>{{ order_id[:8] }}</code>
+    {% endif %}
+{% endmacro %}
+
+{% macro evidence(signal) %}
+    <div class="border-start border-3 border-success ps-3 mt-3">
+        <p class="fw-semibold mb-1">Sinal citado</p>
+        <p class="mb-1">{{ signal.text }}</p>
+        {% for order_id in signal.order_ids %}
+            <span class="d-inline-block me-3">{{ order_link(order_id) }}</span>
+        {% endfor %}
+    </div>
+{% endmacro %}
+
+{% macro sale_observation(sale) %}
+    <p class="mb-2">{{ sale.available_quantity }} de {{ sale.initial_capacity }} ingressos disponíveis · {{ sale.price_cents | reais }} por ingresso</p>
+    <ul class="list-unstyled mb-2">
+        <li>Cota de {{ sale.account_limit }} por {{ 'titular' if sale.holder_verification_required else 'conta' }}</li>
+        <li>Revisão por rede {{ 'ativa' if sale.network_review_enabled else 'desativada' }}</li>
+        <li>Verificação de titular {{ 'exigida' if sale.holder_verification_required else 'dispensada' }}</li>
+    </ul>
+{% endmacro %}
+
+<section aria-labelledby="round-heading" class="mb-4">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <h2 class="h3 mb-0" id="round-heading">Rodada {{ record.number }}</h2>
+        <span class="badge {{ 'text-bg-success' if record.phase == 'complete' else 'text-bg-warning' }}">{{ phase_labels[record.phase] }}</span>
+    </div>
+
+    {% if previous and previous.phase == 'complete' %}
+        <div class="demo-panel rounded-3 p-3 mb-3">
+            <p class="mb-0">Da <a href="{{ url_for('simulation_run', run_id=run.session.id).include_query_params(rodada=previous.number) }}">rodada {{ previous.number }}</a>, a venda herdou {{ previous.available_after }} ingressos disponíveis e a política {{ previous.next_policy }}.</p>
+            {% if previous.policy != previous.next_policy %}
+                <p class="mb-0 mt-1">O Defensor mudou de {{ previous.policy }} para {{ previous.next_policy }}. {{ defender_evidence(previous.defender).text }}</p>
+            {% endif %}
+        </div>
+    {% endif %}
+
+    <dl class="row g-3 mb-4">
+        <div class="col-12 col-sm-6 col-lg-3"><dt>Política aplicada</dt><dd class="mb-0">{{ record.policy }} · {{ policy_labels[record.policy] }}</dd></div>
+        <div class="col-6 col-sm-6 col-lg-3"><dt>Estoque antes</dt><dd class="mb-0">{{ record.available_before }}</dd></div>
+        <div class="col-6 col-sm-6 col-lg-3"><dt>Estoque restante</dt><dd class="mb-0">{{ record.available_after if record.available_after is not none else 'Pendente' }}</dd></div>
+        <div class="col-12 col-sm-6 col-lg-3"><dt>Política seguinte</dt><dd class="mb-0">{{ record.next_policy if record.next_policy else 'Pendente' }}</dd></div>
+    </dl>
+
+    <div class="row g-3">
+        <section class="col-lg-6" aria-labelledby="buyer-role">
+            <div class="empty-catalog rounded-3 p-4 h-100 text-body">
+                <h3 class="h4 mb-3" id="buyer-role">Revendedor</h3>
+                {% if record.buyer %}
+                    {% set buyer = record.buyer %}
+                    <h4 class="h6">Observação antes do checkout</h4>
+                    {{ sale_observation(buyer.observation.sale) }}
+                    <p class="mb-2">Orçamento de {{ buyer.observation.remaining_budget_cents | reais }} · Demanda de {{ buyer.observation.requested_quantity }} · Máximo para a proposta {{ buyer.max_purchase_quantity }}</p>
+                    <details class="mb-3">
+                        <summary>Pedidos próprios observados ({{ buyer.observation.orders | length }})</summary>
+                        <ul class="list-unstyled mb-0 mt-2">
+                            {% for item in buyer.observation.orders %}
+                                <li>{{ order_link(item.order_id) }} · {{ item.quantity }} un. · {{ order_labels[item.status] }}{% if item.refusal_reason %} · {{ refusal_labels[item.refusal_reason] }}{% endif %}</li>
+                            {% else %}
+                                <li>Histórico vazio.</li>
+                            {% endfor %}
+                        </ul>
+                    </details>
+                    <h4 class="h6">Decisão</h4>
+                    <p class="fw-semibold mb-1">
+                        {% if buyer.decision.action == 'buy' %}Comprar {{ buyer.decision.quantity }}{% if buyer.decision.quantity == 1 %} ingresso{% else %} ingressos{% endif %}{% else %}Aguardar{% endif %}
+                    </p>
+                    <p class="mb-0 text-break">{{ buyer.decision.justification }}</p>
+                    {{ evidence(buyer_evidence(buyer)) }}
+                {% else %}
+                    <p class="mb-0">Aguardando a observação e a decisão do Revendedor.</p>
+                {% endif %}
+            </div>
+        </section>
+
+        <section class="col-lg-6" aria-labelledby="defender-role">
+            <div class="empty-catalog rounded-3 p-4 h-100 text-body">
+                <h3 class="h4 mb-3" id="defender-role">Defensor</h3>
+                {% if record.defender %}
+                    {% set defender = record.defender %}
+                    <h4 class="h6">Observação após o checkout</h4>
+                    {{ sale_observation(defender.observation.sale) }}
+                    <p class="mb-2">Maior comprador: {{ defender.indicators.largest_participant_quantity }} de {{ defender.indicators.confirmed_quantity }} unidades confirmadas. Verificações exigidas: {{ defender.observation.verification_count }}.</p>
+                    <p class="mb-2">Revisões: {{ defender.indicators.review_count }} · Pendentes: {{ defender.indicators.pending_review_count }} · Contestações aprovadas: {{ defender.indicators.approved_appeal_count }}</p>
+                    <details class="mb-3">
+                        <summary>Tentativas observadas ({{ defender.observation.orders | length }})</summary>
+                        <ul class="list-unstyled mb-0 mt-2">
+                            {% for item in defender.observation.orders %}
+                                <li class="mb-2">{{ order_link(item.outcome.order_id) }} · Participante <code>{{ item.participant_id[:8] }}</code> · {{ item.outcome.quantity }} un. · {{ order_labels[item.outcome.status] }}
+                                    {% if item.outcome.refusal_reason %} · {{ refusal_labels[item.outcome.refusal_reason] }}{% endif %}
+                                    {% if item.review %}
+                                        <div class="text-body-secondary">Revisão ligada a {{ order_link(item.review.matching_order_id) }}{% if item.review.has_appeal %} · Contestação registrada{% endif %}{% if item.review.decision == 'approve' %} · Aprovada{% elif item.review.decision == 'reject' %} · Recusada{% endif %}</div>
+                                    {% endif %}
+                                </li>
+                            {% else %}
+                                <li>Histórico vazio.</li>
+                            {% endfor %}
+                        </ul>
+                    </details>
+                    <h4 class="h6">Decisão para a próxima rodada</h4>
+                    <p class="fw-semibold mb-1">{% if defender.decision.policy == record.policy %}Manter{% else %}Mudar para{% endif %} {{ defender.decision.policy }}</p>
+                    <p class="mb-0 text-break">{{ defender.decision.justification }}</p>
+                    {{ evidence(defender_evidence(defender)) }}
+                {% else %}
+                    <p class="mb-0">Aguardando os resultados do checkout e a decisão do Defensor.</p>
+                {% endif %}
+            </div>
+        </section>
+    </div>
+</section>
+
+<section class="empty-catalog rounded-3 p-4 text-body" aria-labelledby="evaluator-heading">
+    <h2 class="h4" id="evaluator-heading">Avaliação da rodada</h2>
+    {% if record.purchases %}
+        <p class="text-body-secondary">Os rótulos sintéticos são reservados à avaliação.</p>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <caption class="visually-hidden">Pedidos processados nesta rodada</caption>
+                <thead><tr><th scope="col">Pedido</th><th scope="col">Participante</th><th scope="col">Quantidade</th><th scope="col">Checkout</th><th scope="col">Resultado</th></tr></thead>
+                <tbody>
+                    {% for order_id, purchase in record.purchases.items() %}
+                        {% set participant = participants.get(purchase.participant_id) %}
+                        <tr id="pedido-{{ order_id }}">
+                            <th scope="row"><code>{{ order_id[:8] }}</code></th>
+                            <td>
+                                {% if participant %}
+                                    {% if purchase.role == 'buyer' %}Revendedor{% else %}Participante {{ participant[0] }}{% endif %}
+                                    <div class="text-body-secondary">
+                                        {{ 'Demanda coordenada' if participant[1].coordinated else 'Demanda legítima' }}
+                                        {% if participant[1].t1_profile %} · {{ participant[1].t1_profile }}{% endif %}
+                                    </div>
+                                {% else %}
+                                    <code>{{ purchase.participant_id[:8] }}</code>
+                                {% endif %}
+                            </td>
+                            <td>{{ purchase.quantity }}</td>
+                            <td>{{ order_labels[purchase.initial_status] }}</td>
+                            <td>
+                                {{ order_labels[purchase.status] if purchase.status else 'Em processamento' }}
+                                {% if purchase.refusal_reason %}<div class="text-body-secondary">{{ refusal_labels[purchase.refusal_reason] }}</div>{% endif %}
+                                {% if purchase.review %}
+                                    <div class="text-body-secondary">
+                                        {% if purchase.review.appealed and purchase.review.decision == 'approve' %}Contestação aprovada · {% endif %}
+                                        Relacionado a {{ order_link(purchase.review.matching_order_id) }}
+                                    </div>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="mb-0">Nenhum pedido registrado nesta rodada.</p>
+    {% endif %}
+</section>

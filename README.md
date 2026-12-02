@@ -185,6 +185,28 @@ uv run python src/main.py history $execucao --json
 
 O relógio lógico avança 30 segundos entre rodadas. A semente ordena as chegadas fictícias, e o par de compradores da rede compartilhada entra na mesma rodada. As chegadas predefinidas passam pelo checkout antes da proposta do Revendedor. Quando o checkout exige verificação, o controlador conclui a conferência fictícia. Pedidos em revisão recebem uma contestação sintética e seguem a decisão de aprovação com revalidação de cota e saldo. O Defensor só propõe a política dos pedidos seguintes após observar esses resultados. Cada agente recebe o contexto da última chamada da sua sessão e consulta a observação atual. Os registros das rodadas ficam disponíveis para reabertura.
 
+#### Acompanhar a simulação na web
+
+Inicie a bilheteria em demonstração e selecione **Administração → Simulação**. O painel e a CLI usam `tmp/experiments` por padrão. Se usou outro diretório na CLI, inicie a web com o mesmo `--runs-dir`.
+
+```powershell
+uv run python src/web.py --mode demo
+```
+
+- **Abrir execução salva.** Cole o ID exibido pela CLI. A consulta funciona sem chave Groq. Use as abas de rodada para conferir a política e o estoque herdados, a observação e a decisão de cada agente. Quando o sinal cita um pedido, o link abre o registro correspondente em **Avaliação da rodada**. Os rótulos de coordenação e legitimidade aparecem nessa área.
+- **Criar e avançar.** Carregue os exemplos no catálogo, escolha um evento, cenário, política inicial, semente, estoque e número de rodadas. Crie a execução e use **Avançar rodada 1** com `GROQ_API_KEY` configurada. O botão avança um ciclo de cada vez. Se a decisão de um agente ficar pendente, o painel mostra a fase guardada e oferece **Retomar rodada**.
+- **Conferir persistência.** Depois de avançar, atualize a página e compare os contadores de rodadas concluídas e pedidos registrados. O mesmo ID abre o histórico na CLI com `uv run python src/main.py history ID_DA_EXECUCAO`.
+
+#### Exportar evidências da execução
+
+Use o ID exibido pela CLI ou pelo painel. A exportação lê o histórico já gravado e funciona sem a chave Groq.
+
+```powershell
+uv run python src/main.py export ID_DA_EXECUCAO --output tmp/evidencia.json
+```
+
+O JSON reúne a configuração, os modelos, as observações por papel, as decisões e os desfechos. `metrics` registra o numerador, o denominador e a razão das rodadas completas. `policy_changes` mostra a decisão do Defensor e a rodada que aplicou a nova política. `buyer_changes` mostra alterações na ação ou quantidade proposta. Veja os [registros de referência e as fórmulas](docs/evidence/README.md).
+
 #### Inspecionar sessões e observações
 
 Uma sessão de experimento cria um banco SQLite próprio a partir do cadastro de um evento. Os dois cenários geram as mesmas quantidades e orçamentos para a mesma semente. **Demanda concentrada** identifica entradas sintéticas de avaliação A1–A4. **Rede compartilhada** coloca dois compradores legítimos na mesma rede fictícia. Os rótulos da avaliação ficam na ficha da sessão.

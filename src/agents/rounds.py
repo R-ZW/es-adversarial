@@ -37,18 +37,30 @@ from .sessions import ExperimentSession, SessionParticipant
 ROUND_INTERVAL = timedelta(seconds=30)
 
 
-def advance_round(run: ExperimentRun) -> RoundRecord | None:
+def next_round_number(history: list[RoundRecord]) -> int:
+    """Identifique a rodada pendente ou a próxima ainda por iniciar."""
+    if not history:
+        return 1
+    last = history[-1]
+    return last["number"] + (last["phase"] == RoundPhase.COMPLETE)
+
+
+def advance_round(
+    run: ExperimentRun, *, expected_number: int | None = None,
+) -> RoundRecord | None:
     """Conclua a próxima rodada ou retome a etapa salva da rodada atual."""
     with lock_experiment(run):
         history = read_history(run)
+        number = next_round_number(history)
+        if expected_number is not None and expected_number != number:
+            raise ValueError("A rodada exibida já foi substituída.")
+        if number > run.round_limit:
+            return None
         last = history[-1] if history else None
         if last is not None and last["phase"] != RoundPhase.COMPLETE:
             record = last
             session = _session_at(run.session, record["simulated_at"])
         else:
-            number = 1 if last is None else last["number"] + 1
-            if number > run.round_limit:
-                return None
             simulated_at = run.started_at + ROUND_INTERVAL * (number - 1)
             session = _session_at(run.session, simulated_at.isoformat())
             record = _begin_round(session, number, simulated_at)

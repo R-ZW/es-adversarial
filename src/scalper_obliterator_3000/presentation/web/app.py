@@ -55,6 +55,7 @@ def database_path(mode: WebMode, data_directory: Path) -> Path:
 def create_app(
     mode: WebMode, data_directory: Path, *,
     allowed_hosts: tuple[str, ...] = (),
+    runs_directory: Path | None = None,
 ) -> Starlette:
     """Monte as rotas e os serviços para um modo da bilheteria."""
     is_demo = mode is WebMode.DEMO
@@ -261,7 +262,26 @@ def create_app(
         ),
     ]
     if is_demo:
+        from .simulation import SimulationPages
+
+        simulation = SimulationPages(
+            access, database_path(mode, data_directory),
+            runs_directory or data_directory / "experiments",
+        )
         routes.extend([
+            Route("/simulacao", simulation.show, name="simulation"),
+            Route(
+                "/simulacao", simulation.create, methods=["POST"],
+                name="simulation_create",
+            ),
+            Route(
+                "/simulacao/{run_id}", simulation.details,
+                name="simulation_run",
+            ),
+            Route(
+                "/simulacao/{run_id}/avancar", simulation.advance,
+                methods=["POST"], name="simulation_advance",
+            ),
             Route(
                 "/demo/exemplos",
                 load_examples,

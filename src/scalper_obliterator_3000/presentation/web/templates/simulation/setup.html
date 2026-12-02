@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Simulação{% endblock %}
+
+{% block content %}
+    <a class="d-inline-block mb-3" href="{{ url_for('administration') }}">Voltar para Administração</a>
+    <h1 class="catalog-title mb-4">Simulação</h1>
+
+    {% if error %}
+        <p class="alert alert-danger" role="alert">{{ error }}</p>
+    {% endif %}
+
+    <div class="row g-4 align-items-start">
+        <section class="col-lg-7" aria-labelledby="new-run">
+            <div class="empty-catalog rounded-3 p-4">
+                <h2 id="new-run" class="h4 text-body mb-3">Nova execução</h2>
+                {% if events %}
+                    <form method="post" action="{{ url_for('simulation_create') }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <label class="form-label" for="event-id">Evento de referência</label>
+                                <select class="form-select" id="event-id" name="event_id" required>
+                                    <option value="">Selecione um evento</option>
+                                    {% for event in events %}
+                                        <option value="{{ event.id }}"{% if fields.event_id == event.id %} selected{% endif %}>
+                                            {{ event.name }} · {{ event.capacity }} lugares
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-sm-6">
+                                <label class="form-label" for="scenario">Cenário</label>
+                                <select class="form-select" id="scenario" name="scenario" required>
+                                    {% for scenario, name in scenario_labels.items() %}
+                                        <option value="{{ scenario }}"{% if fields.scenario == scenario %} selected{% endif %}>{{ name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-sm-6">
+                                <label class="form-label" for="policy">Política inicial</label>
+                                <select class="form-select" id="policy" name="policy" required>
+                                    {% for policy, name in policy_labels.items() %}
+                                        <option value="{{ policy }}"{% if fields.policy == policy %} selected{% endif %}>{{ policy }} · {{ name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-sm-4">
+                                <label class="form-label" for="seed">Semente</label>
+                                <input class="form-control" type="number" step="1" id="seed" name="seed" value="{{ fields.seed }}" required>
+                            </div>
+                            <div class="col-sm-4">
+                                <label class="form-label" for="stock">Estoque inicial</label>
+                                <input class="form-control" type="number" min="1" id="stock" name="stock" value="{{ fields.stock | default('') }}" placeholder="Capacidade do evento">
+                            </div>
+                            <div class="col-sm-4">
+                                <label class="form-label" for="rounds">Rodadas</label>
+                                <input class="form-control" type="number" min="1" id="rounds" name="rounds" value="{{ fields.rounds }}" required>
+                            </div>
+                        </div>
+                        <button class="btn btn-demo mt-4" type="submit">Criar execução</button>
+                    </form>
+                {% else %}
+                    <p>A simulação precisa de um evento de referência.</p>
+                    <a href="{{ url_for('catalog') }}">Carregar exemplos no catálogo</a>
+                {% endif %}
+            </div>
+        </section>
+        <section class="col-lg-5" aria-labelledby="open-run">
+            <div class="empty-catalog rounded-3 p-4">
+                <h2 id="open-run" class="h4 text-body mb-3">Abrir execução salva</h2>
+                <form method="get" action="{{ url_for('simulation') }}">
+                    <label class="form-label" for="run-id">ID da execução</label>
+                    <input class="form-control mb-3" type="text" id="run-id" name="execucao"
+                           maxlength="32" pattern="[0-9a-f]{32}" autocomplete="off" spellcheck="false" required>
+                    <button class="btn btn-outline-secondary" type="submit">Abrir execução</button>
+                </form>
+            </div>
+        </section>
+    </div>
+{% endblock %}

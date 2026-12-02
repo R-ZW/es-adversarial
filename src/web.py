@@ -60,6 +60,10 @@ def main() -> None:
         default=Path(__file__).resolve().parents[1] / "tmp",
         help="Diretório dos bancos SQLite (padrão: tmp do repositório).",
     )
+    parser.add_argument(
+        "--runs-dir", type=Path,
+        help="Execuções da simulação (padrão: subdiretório experiments).",
+    )
     credential_options = parser.add_mutually_exclusive_group()
     credential_options.add_argument(
         "--init-admin", metavar="USUÁRIO",
@@ -87,6 +91,7 @@ def main() -> None:
     app = create_app(
         options.mode, options.data_dir,
         allowed_hosts=tuple(options.allowed_host),
+        runs_directory=options.runs_dir,
     )
     uvicorn.run(
         app, host=options.host, port=options.port,

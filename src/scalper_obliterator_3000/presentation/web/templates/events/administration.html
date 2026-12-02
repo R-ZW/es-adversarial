@@ -12,6 +12,9 @@
                     Verificações de titular
                 </a>
             {% endif %}
+            {% if is_demo %}
+                <a class="btn btn-outline-secondary" href="{{ url_for('simulation') }}">Simulação</a>
+            {% endif %}
             <a class="btn btn-outline-secondary" href="{{ url_for('admission') }}">Abrir Portaria</a>
         </div>
     </div>

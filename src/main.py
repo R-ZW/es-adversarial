@@ -4,11 +4,11 @@ import json
 import sqlite3
 import sys
 from argparse import ArgumentParser, ArgumentTypeError
-from contextlib import closing
 from dataclasses import asdict
-from datetime import datetime
 from pathlib import Path
 
+from agents.catalog import read_catalog
+from agents.evaluation import build_evidence
 from agents.experiment import (
     ExperimentRun,
     RoundRecord,
@@ -17,8 +17,8 @@ from agents.experiment import (
     start_experiment,
 )
 from agents.rounds import advance_round
+from agents.runtime import save_decision_record
 from agents.scenarios import CheckoutPolicy, ExperimentConfig, Scenario
-from scalper_obliterator_3000.domain.models import Event
 
 DEFAULT_DATA = Path(__file__).resolve().parents[1] / "tmp"
 
@@ -57,27 +57,12 @@ def _parser() -> ArgumentParser:
     history = commands.add_parser("history", help="Leia o progresso salvo.")
     history.add_argument("run_id")
     history.add_argument("--json", action="store_true")
+    export = commands.add_parser(
+        "export", help="Exporte as evidências e métricas da execução.",
+    )
+    export.add_argument("run_id")
+    export.add_argument("--output", type=Path)
     return parser
-
-
-def _catalog(data_directory: Path) -> list[Event]:
-    """Leia o cadastro dos eventos de exemplo sem alterar a base de origem."""
-    path = data_directory / "ticketing-demo.sqlite3"
-    if not path.is_file():
-        raise ValueError("Carregue os exemplos na bilheteria em modo demo.")
-    uri = path.resolve().as_uri() + "?mode=ro"
-    with closing(sqlite3.connect(uri, uri=True)) as connection:
-        rows = connection.execute(
-            """
-            SELECT id, name, starts_at, price_cents, capacity, account_limit
-            FROM events ORDER BY starts_at, name, id
-            """
-        ).fetchall()
-    return [
-        Event(event_id, name, datetime.fromisoformat(starts_at), price,
-              capacity, account_limit)
-        for event_id, name, starts_at, price, capacity, account_limit in rows
-    ]
 
 
 def _print_round(record: RoundRecord) -> None:
@@ -116,13 +101,14 @@ def main() -> int:
     """Execute o comando solicitado e indique como retomar em caso de falha."""
     args = _parser().parse_args()
     runs_directory = args.runs_dir or args.data_dir / "experiments"
+    catalog = args.data_dir / "ticketing-demo.sqlite3"
     try:
         if args.command == "list-events":
-            for event in _catalog(args.data_dir):
+            for event in read_catalog(catalog):
                 print(f"{event.id} · {event.name} · {event.capacity} lugares")
             return 0
         if args.command == "start":
-            events = {event.id: event for event in _catalog(args.data_dir)}
+            events = {event.id: event for event in read_catalog(catalog)}
             if args.event not in events:
                 raise ValueError("Use um ID retornado por list-events.")
             config = ExperimentConfig(
@@ -138,6 +124,17 @@ def main() -> int:
         run = load_experiment(runs_directory, args.run_id)
         if args.command == "resume":
             _advance(run, args.steps)
+        elif args.command == "export":
+            evidence = build_evidence(run)
+            if args.output is None:
+                print(json.dumps(evidence, indent=2, ensure_ascii=False))
+            else:
+                if args.output.suffix != ".json":
+                    raise ValueError("Use um arquivo de saída .json.")
+                save_decision_record(
+                    args.output.parent, args.output.stem, evidence,
+                )
+                print(f"Evidência gravada em {args.output}")
         else:
             history = read_history(run)
             if args.json:
