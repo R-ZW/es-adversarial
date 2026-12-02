@@ -6,15 +6,23 @@ from enum import StrEnum
 from pathlib import Path
 
 from starlette.applications import Starlette
+from starlette.concurrency import run_in_threadpool
+from starlette.exceptions import HTTPException
+from starlette.middleware import Middleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.requests import Request
 from starlette.responses import RedirectResponse, Response
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 from starlette.templating import Jinja2Templates
 
+from ...application.access import AccessService, SessionExpired
+from ...application.accounts import AccountService
 from ...application.sales import SalesService
-from ...infrastructure.sqlite_repository import SQLiteTicketingRepository
+from ...domain.access import AccessRole
+from ...infrastructure.web_access import SQLiteWebRepository
 from ..formatting import format_reais
+from .access import AccessPages
 
 
 class WebMode(StrEnum):
@@ -24,17 +32,27 @@ class WebMode(StrEnum):
     DEMO = "demo"
 
 
+def database_path(mode: WebMode, data_directory: Path) -> Path:
+    """Resolva o banco correspondente ao modo de execução."""
+    database_name = (
+        "ticketing-demo.sqlite3" if mode is WebMode.DEMO
+        else "ticketing.sqlite3"
+    )
+    return data_directory / database_name
+
+
 def create_app(mode: WebMode, data_directory: Path) -> Starlette:
     """Monte as rotas e os serviços para um modo da bilheteria."""
     is_demo = mode is WebMode.DEMO
-    database_name = (
-        "ticketing-demo.sqlite3" if is_demo else "ticketing.sqlite3"
-    )
-    repository = SQLiteTicketingRepository(data_directory / database_name)
+    repository = SQLiteWebRepository(database_path(mode, data_directory))
     sales_service = SalesService(repository)
     web_directory = Path(__file__).resolve().parent
     templates = Jinja2Templates(directory=web_directory / "templates")
     templates.env.filters["reais"] = format_reais
+    access = AccessPages(
+        AccessService(repository), AccountService(repository),
+        templates, is_demo,
+    )
 
     @asynccontextmanager
     async def lifespan(_: Starlette) -> AsyncIterator[None]:
@@ -44,24 +62,25 @@ def create_app(mode: WebMode, data_directory: Path) -> Starlette:
 
     def catalog(request: Request, *, error: str | None = None) -> Response:
         """Exiba os eventos da bilheteria e o resultado da carga."""
-        return templates.TemplateResponse(
-            request=request,
-            name="catalog.html",
-            context={
+        return access.page(
+            request,
+            "catalog.html",
+            {
                 "entries": sales_service.list_events(),
-                "is_demo": is_demo,
                 "load_result": request.query_params.get("examples"),
                 "load_error": error,
             },
+            needs_form=is_demo,
             status_code=409 if error else 200,
         )
 
-    def load_examples(request: Request) -> Response:
+    async def load_examples(request: Request) -> Response:
         """Carregue os exemplos no banco de demonstração."""
+        await access.verified_form(request)
         try:
-            created = repository.load_demo_data()
+            created = await run_in_threadpool(repository.load_demo_data)
         except ValueError as error:
-            return catalog(request, error=str(error))
+            return await run_in_threadpool(catalog, request, error=str(error))
         result = "loaded" if created else "existing"
         location = request.url_for("catalog").include_query_params(
             examples=result,
@@ -70,6 +89,31 @@ def create_app(mode: WebMode, data_directory: Path) -> Starlette:
 
     routes: list[Route | Mount] = [
         Route("/", catalog, name="catalog"),
+        Route("/sair", access.sign_out, methods=["POST"], name="sign_out"),
+        Route(
+            "/comprar",
+            access.protected_page("Comprar ingressos", AccessRole.BUYER),
+            name="checkout",
+        ),
+        Route(
+            "/pedidos",
+            access.protected_page("Meus pedidos", AccessRole.BUYER),
+            name="orders",
+        ),
+        Route(
+            "/ingressos",
+            access.protected_page("Meus ingressos", AccessRole.BUYER),
+            name="wallet",
+        ),
+        Route(
+            "/administracao",
+            access.protected_page("Administração", AccessRole.ADMIN),
+            name="administration",
+        ),
+        Route(
+            "/portaria", access.protected_page("Portaria", AccessRole.ADMIN),
+            name="admission",
+        ),
         Mount(
             "/static",
             app=StaticFiles(directory=web_directory / "static"),
@@ -77,12 +121,40 @@ def create_app(mode: WebMode, data_directory: Path) -> Starlette:
         ),
     ]
     if is_demo:
-        routes.append(
+        routes.extend([
             Route(
                 "/demo/exemplos",
                 load_examples,
                 methods=["POST"],
                 name="load_examples",
             ),
-        )
-    return Starlette(routes=routes, lifespan=lifespan)
+            Route(
+                "/demo/acesso", access.demo_access, methods=["GET", "POST"],
+                name="demo_access",
+            ),
+        ])
+    else:
+        routes.extend([
+            Route(
+                "/entrar", access.sign_in, methods=["GET", "POST"],
+                name="sign_in",
+            ),
+            Route(
+                "/cadastro", access.register, methods=["GET", "POST"],
+                name="register",
+            ),
+        ])
+    return Starlette(
+        routes=routes,
+        lifespan=lifespan,
+        exception_handlers={
+            HTTPException: access.http_error,
+            SessionExpired: access.expired_error,
+        },
+        middleware=[
+            Middleware(
+                TrustedHostMiddleware,
+                allowed_hosts=["127.0.0.1", "localhost"],
+            ),
+        ],
+    )

@@ -9,32 +9,57 @@
     <link rel="stylesheet" href="{{ url_for('static', path='/bilheteria.css') }}">
 </head>
 <body>
+    {% macro nav_item(label, route, enabled=true) %}
+        <li class="nav-item">
+            {% if enabled %}
+                {% set destination = url_for(route) %}
+                {% set active = request.url.path == destination.path %}
+                <a class="nav-link{% if active %} active{% endif %}"
+                   href="{{ destination }}"{% if active %} aria-current="page"{% endif %}>
+                    {{ label }}
+                </a>
+            {% else %}
+                <span class="nav-link" aria-disabled="true">{{ label }}</span>
+            {% endif %}
+        </li>
+    {% endmacro %}
     <a class="visually-hidden-focusable skip-link" href="#main-content">
         Pular para o conteúdo
     </a>
     <header class="site-header">
-        <div class="container d-flex flex-column flex-lg-row align-items-lg-center
-                    justify-content-lg-between gap-2 gap-lg-4 py-3">
+        <div class="container d-flex flex-column flex-xl-row align-items-xl-center
+                    justify-content-xl-between gap-2 gap-xl-4 py-3">
             <a class="site-brand" href="{{ url_for('catalog') }}">
                 ScalperObliterator3000
             </a>
             <nav aria-label="Navegação principal">
                 <ul class="site-nav nav">
-                    <li class="nav-item">
-                        <a class="nav-link active" href="{{ url_for('catalog') }}"
-                           aria-current="page">Catálogo</a>
-                    </li>
-                    <li class="nav-item">
-                        <span class="nav-link" aria-disabled="true">Meus pedidos</span>
-                    </li>
-                    <li class="nav-item">
-                        <span class="nav-link" aria-disabled="true">Meus ingressos</span>
-                    </li>
-                    <li class="nav-item">
-                        <span class="nav-link" aria-disabled="true">Administração</span>
-                    </li>
+                    {{ nav_item('Catálogo', 'catalog') }}
+                    {{ nav_item('Meus pedidos', 'orders', identity and identity.role == 'buyer') }}
+                    {{ nav_item('Meus ingressos', 'wallet', identity and identity.role == 'buyer') }}
+                    {{ nav_item('Administração', 'administration', identity and identity.role == 'admin') }}
                 </ul>
             </nav>
+            <div class="site-access d-flex flex-wrap align-items-center gap-2">
+                {% if identity %}
+                    <span class="access-identity">
+                        {% if identity.role == 'buyer' %}Comprador · {% endif %}{{ identity.display_name }}
+                    </span>
+                {% endif %}
+                {% if is_demo %}
+                    <a class="btn btn-sm btn-outline-light" href="{{ url_for('demo_access') }}">
+                        Selecionar perfil
+                    </a>
+                {% elif not identity %}
+                    <a class="btn btn-sm btn-outline-light" href="{{ url_for('sign_in') }}">Entrar</a>
+                {% endif %}
+                {% if identity %}
+                    <form method="post" action="{{ url_for('sign_out') }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <button class="btn btn-sm btn-outline-light" type="submit">Sair</button>
+                    </form>
+                {% endif %}
+            </div>
         </div>
     </header>
     <main class="container py-4 py-md-5" id="main-content" tabindex="-1">

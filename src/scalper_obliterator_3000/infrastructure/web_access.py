@@ -1,0 +1,131 @@
+"""Persistência de credenciais e sessões web no SQLite."""
+
+from contextlib import closing
+
+from ..application.access import SessionExpired
+from ..domain.access import AccessRole, WebIdentity, WebSession
+from ..domain.models import Account
+from .sqlite_repository import SQLiteTicketingRepository, insert_account
+
+
+class SQLiteWebRepository(SQLiteTicketingRepository):
+    """Repositório da bilheteria com suporte a acesso web."""
+
+    def create_credentials(
+        self, account: Account, role: AccessRole, password_hash: str,
+    ) -> None:
+        """Grave as credenciais na mesma transação que cria a conta."""
+        with closing(self._connect()) as connection, connection:
+            connection.execute("BEGIN IMMEDIATE")
+            if role is AccessRole.ADMIN and connection.execute(
+                "SELECT 1 FROM web_credentials WHERE role = 'admin'",
+            ).fetchone():
+                raise ValueError("O primeiro administrador já foi criado.")
+            insert_account(connection, account)
+            connection.execute(
+                """
+                INSERT INTO web_credentials (account_id, role, password_hash)
+                VALUES (?, ?, ?)
+                """,
+                (account.id, role, password_hash),
+            )
+
+    def link_buyer(self, username: str, password_hash: str) -> None:
+        """Vincule um comprador existente sem alterar conta ou pedidos."""
+        with closing(self._connect()) as connection, connection:
+            insertion = connection.execute(
+                """
+                INSERT INTO web_credentials (account_id, role, password_hash)
+                SELECT id, 'buyer', ? FROM accounts WHERE username = ?
+                ON CONFLICT (account_id) DO NOTHING
+                """,
+                (password_hash, username),
+            )
+            if insertion.rowcount == 0:
+                raise ValueError(
+                    "Comprador inexistente ou com credenciais já definidas."
+                )
+
+    def find_credentials(
+        self, username: str,
+    ) -> tuple[WebIdentity, str] | None:
+        """Recupere a identidade e o hash de uma conta cadastrada."""
+        with closing(self._connect()) as connection:
+            row = connection.execute(
+                """
+                SELECT accounts.id, display_name, role, password_hash
+                FROM accounts JOIN web_credentials ON account_id = accounts.id
+                WHERE username = ?
+                """,
+                (username,),
+            ).fetchone()
+        if row is None:
+            return None
+        identity = WebIdentity(
+            AccessRole(row["role"]), row["id"], row["display_name"],
+        )
+        return identity, row["password_hash"]
+
+    def find_session(self, token_hash: str, now: int) -> WebSession | None:
+        """Recupere uma sessão vigente por seu identificador armazenado."""
+        with closing(self._connect()) as connection:
+            row = connection.execute(
+                """
+                SELECT csrf_token, role, account_id, display_name
+                FROM web_sessions
+                LEFT JOIN accounts ON accounts.id = web_sessions.account_id
+                WHERE token_hash = ? AND expires_at > ?
+                """,
+                (token_hash, now),
+            ).fetchone()
+        if row is None:
+            return None
+        identity = None
+        if row["role"] is not None:
+            identity = WebIdentity(
+                AccessRole(row["role"]),
+                row["account_id"],
+                row["display_name"] or "Administração",
+            )
+        return WebSession(row["csrf_token"], identity)
+
+    def replace_session(
+        self,
+        previous_hash: str | None,
+        token_hash: str,
+        session: WebSession | None,
+        now: int,
+        expires_at: int,
+    ) -> None:
+        """Rotacione a sessão em uma transação e descarte as expiradas."""
+        with closing(self._connect()) as connection, connection:
+            connection.execute("BEGIN IMMEDIATE")
+            if previous_hash is not None:
+                deletion = connection.execute(
+                    """
+                    DELETE FROM web_sessions
+                    WHERE token_hash = ? AND expires_at > ?
+                    """,
+                    (previous_hash, now),
+                )
+                if deletion.rowcount == 0:
+                    raise SessionExpired(
+                        "A sessão expirou. Abra a página novamente."
+                    )
+            connection.execute(
+                "DELETE FROM web_sessions WHERE expires_at <= ?", (now,),
+            )
+            if session is not None:
+                identity = session.identity
+                connection.execute(
+                    """
+                    INSERT INTO web_sessions (
+                        token_hash, csrf_token, expires_at, role, account_id
+                    ) VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (
+                        token_hash, session.csrf_token, expires_at,
+                        identity.role if identity else None,
+                        identity.account_id if identity else None,
+                    ),
+                )

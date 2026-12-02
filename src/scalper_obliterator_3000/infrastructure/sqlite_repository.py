@@ -84,16 +84,7 @@ class SQLiteTicketingRepository:
     def add_account(self, account: Account) -> None:
         """Grave uma conta ou informe que o usuário já existe."""
         with closing(self._connect()) as connection, connection:
-            insertion = connection.execute(
-                """
-                INSERT INTO accounts (id, display_name, username)
-                VALUES (?, ?, ?)
-                ON CONFLICT (username) DO NOTHING
-                """,
-                (account.id, account.display_name, account.username),
-            )
-            if insertion.rowcount == 0:
-                raise ValueError("Esse nome de usuário já está em uso.")
+            insert_account(connection, account)
 
     def list_accounts(self) -> list[Account]:
         """Liste as contas ordenadas pelo nome de usuário."""
@@ -102,6 +93,10 @@ class SQLiteTicketingRepository:
                 """
                 SELECT id, display_name, username
                 FROM accounts
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM web_credentials
+                    WHERE account_id = accounts.id AND role = 'admin'
+                )
                 ORDER BY username
                 """
             ).fetchall()
@@ -643,6 +638,20 @@ class SQLiteTicketingRepository:
             return record_admission(
                 connection, code, presenter_account_id, now,
             )
+
+
+def insert_account(connection: sqlite3.Connection, account: Account) -> None:
+    """Insira a conta na transação atual e preserve nomes únicos."""
+    insertion = connection.execute(
+        """
+        INSERT INTO accounts (id, display_name, username)
+        VALUES (?, ?, ?)
+        ON CONFLICT (username) DO NOTHING
+        """,
+        (account.id, account.display_name, account.username),
+    )
+    if insertion.rowcount == 0:
+        raise ValueError("Esse nome de usuário já está em uso.")
 
 
 def _ticket_from_row(row: sqlite3.Row) -> Ticket:

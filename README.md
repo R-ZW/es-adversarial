@@ -35,7 +35,25 @@ uv run python src/web.py --mode demo
 
 Abra [o catálogo local](http://127.0.0.1:8000) e clique em **Carregar exemplos**. A carga cria as vendas D2 e D3 e as contas fictícias no banco de demonstração. Você pode clicar novamente para conferir que os exemplos já estão disponíveis. O catálogo usa Starlette e templates Jinja2. A folha de estilos do Bootstrap 5.3.9 é servida localmente.
 
-Execute `uv run python src/web.py --mode real --port 8001` para abrir o modo real em [outra porta local](http://127.0.0.1:8001). O modo real usa `tmp/ticketing.sqlite3` e o modo demonstração usa `tmp/ticketing-demo.sqlite3`, os mesmos arquivos dos modos correspondentes em Streamlit. Use `--data-dir` apontando para um diretório novo para conferir o catálogo vazio preservando seus arquivos atuais. Acompanhe a disponibilidade de **Meus pedidos**, **Meus ingressos** e **Administração** conforme a migração. Para percorrer os fluxos completos da bilheteria, use a interface Streamlit.
+Execute `uv run python src/web.py --mode real --port 8001` para abrir o modo real em [outra porta local](http://127.0.0.1:8001). O modo real usa `tmp/ticketing.sqlite3` e o modo demonstração usa `tmp/ticketing-demo.sqlite3`, os mesmos arquivos dos modos correspondentes em Streamlit. Use `--data-dir` apontando para um diretório novo para conferir o catálogo vazio preservando seus arquivos atuais.
+
+### Acesso à bilheteria web
+
+No modo real, abra **Entrar → Criar conta** para cadastrar um comprador e depois entre com o nome de usuário e a senha. O comprador tem acesso a **Meus pedidos**, **Meus ingressos** e à área de compra. **Administração** e **Portaria** exigem o perfil administrativo. Nesta etapa, essas áreas exibem a confirmação de acesso e um aviso sobre a migração das operações. Os fluxos completos estão disponíveis no Streamlit.
+
+Para cadastrar o primeiro administrador, execute o comando abaixo. Escolha um nome de usuário livre. O terminal pede a senha e a confirmação sem exibi-las.
+
+```sh
+uv run python src/web.py --init-admin admin-local
+```
+
+Se um comprador foi cadastrado pelo Streamlit, vincule a primeira senha com o comando abaixo, substituindo `ana` pelo nome de usuário correspondente. O vínculo usa a conta já existente e preserva seus pedidos e ingressos. Use o mesmo `--data-dir` do servidor se você abriu o catálogo em outro diretório. O cadastro público cria contas novas de comprador.
+
+```sh
+uv run python src/web.py --link-buyer ana
+```
+
+Para conferir os papéis com dados fictícios, inicie com `--mode demo`, carregue os exemplos e abra **Selecionar perfil**. Alterne entre um comprador e **Administração**. Use **Sair** para voltar a navegar como visitante. No modo real, a sessão é mantida no servidor e as senhas são armazenadas com Argon2id.
 
 ### Bilheteria em Streamlit
 
