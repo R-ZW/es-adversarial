@@ -43,10 +43,13 @@ def show_checkout(
         format_func=sale_labels.__getitem__,
     )
     event, sale = open_entries[selected_sale_id]
+    quota_label = (
+        "por titular" if sale.holder_verification_required else "por conta"
+    )
     st.write(
         f"{format_reais(event.price_cents)} por ingresso · "
         f"{sale.available_quantity} disponíveis · "
-        f"Limite de {sale.account_limit} por conta"
+        f"Limite de {sale.account_limit} {quota_label}"
     )
 
     request: OrderRequest | None = st.session_state.get("checkout_request")
@@ -97,6 +100,8 @@ def _show_order_confirmation(
     st.text(f"Total · {format_reais(request.quantity * unit_price_cents)}")
     st.caption("Pagamento simulado")
     receipt: Order | None = st.session_state.get("checkout_receipt")
+    if receipt is not None:
+        receipt = checkout_service.get_order(request.account_id, request.id)
     if receipt is None:
         submit_label = "Confirmar compra"
         reset_label = "Voltar à quantidade"
@@ -106,11 +111,18 @@ def _show_order_confirmation(
         status_label = format_order_status(receipt)
         if receipt.status is OrderStatus.CONFIRMED:
             st.success(status_label)
-        elif receipt.status is OrderStatus.IN_REVIEW:
+        elif receipt.status in (
+            OrderStatus.IN_REVIEW, OrderStatus.AWAITING_VERIFICATION,
+        ):
             st.info(status_label)
         else:
             st.error(status_label)
         st.text(f"Pedido · {_format_order_code(receipt.request.id)}")
+
+    if receipt is not None and receipt.status is (
+        OrderStatus.AWAITING_VERIFICATION
+    ):
+        _show_verification_form(checkout_service, receipt)
 
     submit_column, reset_column = st.columns(2)
     if submit_column.button(
@@ -202,6 +214,11 @@ def _show_order_details(
     st.write(f"Total solicitado · {format_reais(order.total_cents)}")
 
     request = order.request
+    if order.status is OrderStatus.AWAITING_VERIFICATION:
+        st.info(format_order_status(order))
+        _show_verification_form(checkout_service, order)
+        return
+
     appeal_text = checkout_service.get_appeal(request.account_id, request.id)
     if appeal_text is not None:
         st.caption("Contestação enviada")
@@ -242,3 +259,32 @@ def _show_appeal_form(
                 st.error(str(error))
             else:
                 st.rerun()
+
+
+def _show_verification_form(
+    checkout_service: CheckoutService, order: Order,
+) -> None:
+    """Permita concluir a verificação local enquanto durar a reserva."""
+    request = order.request
+    expires_at = order.reservation_expires_at
+    if expires_at is not None:
+        deadline = expires_at.astimezone().strftime("%d/%m/%Y %H:%M:%S")
+        st.caption(f"Ingressos reservados até {deadline}.")
+    with st.form(f"verify_holder_{request.id}", enter_to_submit=False):
+        code = st.text_input(
+            "Código fictício do titular", placeholder="titular-ana",
+            max_chars=40,
+        )
+        st.caption("Use um código de demonstração no formato titular-nome.")
+        verify = st.form_submit_button("Concluir verificação", type="primary")
+        fail = st.form_submit_button("Simular falha")
+        if verify or fail:
+            try:
+                checkout_service.complete_verification(
+                    request.account_id, request.id, code if verify else None,
+                )
+            except ValueError as error:
+                st.error(str(error))
+            else:
+                st.rerun()
+    st.button("Atualizar situação", key=f"refresh_verification_{request.id}")

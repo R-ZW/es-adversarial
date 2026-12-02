@@ -88,6 +88,9 @@ def _show_event_card(
     event = catalog_entry.event
     sale = catalog_entry.sale
     account_limit = event.account_limit if sale is None else sale.account_limit
+    quota_label = "por conta"
+    if sale is not None and sale.holder_verification_required:
+        quota_label = "por titular"
     with st.container(border=True):
         escaped_title = "".join(
             f"\\{character}" if character in punctuation else character
@@ -97,7 +100,7 @@ def _show_event_card(
         st.caption(event.starts_at.strftime("%d/%m/%Y · %H:%M"))
         st.write(
             f"{format_reais(event.price_cents)} por ingresso · "
-            f"Limite de {account_limit} por conta"
+            f"Limite de {account_limit} {quota_label}"
         )
 
         if sale is not None:
@@ -118,6 +121,28 @@ def _show_event_card(
                     on_click=sales_service.set_network_review,
                     args=(sale.id, not enabled),
                 )
+                required = sale.holder_verification_required
+                st.caption(
+                    "Verificação de titular · "
+                    f"{'Ativada' if required else 'Desativada'}"
+                )
+                st.button(
+                    "Desativar verificação de titular" if required
+                    else "Ativar verificação de titular",
+                    key=f"holder_verification_{sale.id}",
+                    on_click=sales_service.set_holder_verification,
+                    args=(sale.id, not required),
+                )
+                if required or sale.verification_count:
+                    st.text(
+                        f"Disponíveis {sale.available_quantity} · "
+                        f"Reservados {sale.reserved_quantity} · "
+                        f"Vendidos {sale.sold_quantity}"
+                    )
+                    st.caption(
+                        "Pedidos encaminhados para verificação · "
+                        f"{sale.verification_count}"
+                    )
         elif allow_opening_sale:
             st.write(
                 "Venda ainda fechada · "

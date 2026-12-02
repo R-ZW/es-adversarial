@@ -47,6 +47,10 @@ class CatalogRepository(Protocol):
         """Ative ou desative a revisão de rede da venda."""
         ...
 
+    def set_holder_verification(self, sale_id: str, required: bool) -> None:
+        """Configure a exigência de verificação para a venda."""
+        ...
+
 
 class OrderRepository(Protocol):
     """Operações que preservam a consistência dos pedidos e do saldo."""
@@ -61,6 +65,20 @@ class OrderRepository(Protocol):
 
     def list_orders(self, account_id: str) -> list[Order]:
         """Retorne os pedidos pertencentes à conta consultada."""
+        ...
+
+    def get_order(self, account_id: str, order_id: str) -> Order:
+        """Consulte o pedido da conta informada."""
+        ...
+
+    def complete_verification(
+        self,
+        account_id: str,
+        order_id: str,
+        holder_code: str | None,
+        resolved_at: datetime,
+    ) -> Order:
+        """Processe o resultado da verificação de titular."""
         ...
 
     def list_review_orders(self) -> list[Order]:

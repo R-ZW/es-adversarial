@@ -69,7 +69,9 @@ def _show_review(
         st.caption("Controle no envio · Revisão por rede ativada")
     st.subheader("Sinal e histórico")
     st.text(f"Rede fictícia compartilhada · {request.network_label}")
-    st.text(f"Encaminhado em {_format_timestamp(order.created_at)}")
+    st.text(f"Pedido recebido em {_format_timestamp(order.created_at)}")
+    if order.holder_verification_required:
+        st.caption("Verificação de titular concluída antes da revisão.")
     st.text(
         f"Tentativa relacionada · {matching_request.id[:8]} · "
         f"{accounts_by_id[matching_request.account_id]}"

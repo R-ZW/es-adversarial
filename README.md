@@ -37,6 +37,10 @@ Com uma conta selecionada, abra **Comprar ingressos**, escolha um evento com ven
 
 Em **Administração → Eventos**, ative a **revisão por rede** na venda que deseja acompanhar. Duas contas com tentativas na mesma venda e na mesma rede fictícia em até 60 segundos podem gerar uma **compra em análise**. O comprador pode contestar pelo detalhe em **Meus pedidos**. A administração consulta o sinal e a contestação na **Fila de revisão** e registra sua decisão com justificativa. A análise não reserva estoque. Uma aprovação verifica novamente a cota e a disponibilidade antes de emitir os ingressos.
 
+Na mesma área, **Ativar verificação de titular** aplica D3 aos próximos pedidos da venda. O checkout confere primeiro a cota e o estoque. Quando precisa verificar o titular, ele reserva os ingressos por **60 segundos**. O comprador pode concluir na tela de compra ou em **Meus pedidos**, usando um código fictício como `titular-ana`. Contas verificadas com o mesmo código compartilham a cota na venda. O cálculo inclui seus pedidos confirmados antes de D3, assim que estejam atribuíveis ao titular. A primeira verificação válida vincula o código à conta.
+
+Após verificar o titular, o checkout recalcula a cota e aplica a revisão por rede se ela estava ligada no envio. Uma falha, expiração ou passagem para a fila devolve a reserva ao saldo. Os pedidos em andamento seguem as regras vigentes no envio. Na administração, a venda mostra os saldos disponível, reservado e vendido e o número de pedidos que chegaram à verificação.
+
 O catálogo mostra preço, limite por conta e disponibilidade. O SQLite grava as contas, os eventos, as vendas, os pedidos, os ingressos e as revisões em `tmp/ticketing.sqlite3`. A bilheteria funciona sem chave do Groq.
 
 Para rodar a saudação dos agentes Agno, preencha `GROQ_API_KEY` no arquivo `.env` e use o comando abaixo. O repositório inclui um [modelo de configuração](.env.example).

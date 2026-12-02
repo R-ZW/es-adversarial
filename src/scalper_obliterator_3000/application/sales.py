@@ -45,3 +45,7 @@ class SalesService:
     def set_network_review(self, sale_id: str, enabled: bool) -> None:
         """Configure a revisão por rede para os próximos pedidos."""
         self.repository.set_network_review(sale_id, enabled)
+
+    def set_holder_verification(self, sale_id: str, required: bool) -> None:
+        """Configure a verificação para os próximos pedidos."""
+        self.repository.set_holder_verification(sale_id, required)

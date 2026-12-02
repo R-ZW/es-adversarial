@@ -62,6 +62,18 @@ class SaleSession:
     available_quantity: int
     account_limit: int
     network_review_enabled: bool = False
+    holder_verification_required: bool = False
+    reserved_quantity: int = 0
+    verification_count: int = 0
+
+    @property
+    def sold_quantity(self) -> int:
+        """Calcule os ingressos vendidos a partir dos saldos."""
+        return (
+            self.initial_capacity
+            - self.available_quantity
+            - self.reserved_quantity
+        )
 
 
 @dataclass(frozen=True)
@@ -78,6 +90,7 @@ class OrderStatus(StrEnum):
     CONFIRMED = "confirmed"
     REFUSED = "refused"
     IN_REVIEW = "in_review"
+    AWAITING_VERIFICATION = "awaiting_verification"
 
 
 class RefusalReason(StrEnum):
@@ -86,6 +99,9 @@ class RefusalReason(StrEnum):
     ACCOUNT_LIMIT = "account_limit"
     INSUFFICIENT_STOCK = "insufficient_stock"
     REVIEW_REJECTED = "review_rejected"
+    HOLDER_LIMIT = "holder_limit"
+    VERIFICATION_FAILED = "verification_failed"
+    RESERVATION_EXPIRED = "reservation_expired"
 
 
 @dataclass(frozen=True)
@@ -122,6 +138,8 @@ class Order:
     refusal_reason: RefusalReason | None
     created_at: datetime
     network_review_enabled: bool = False
+    holder_verification_required: bool = False
+    reservation_expires_at: datetime | None = None
 
     @property
     def total_cents(self) -> int:

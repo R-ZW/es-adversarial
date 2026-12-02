@@ -1,25 +1,44 @@
 """Casos de uso do checkout manual e do histórico do comprador."""
 
-from datetime import UTC, datetime
+from collections.abc import Callable
+from datetime import datetime
 
 from ..domain.models import Order, OrderRequest, ReviewDecision, ReviewDetails
+from ..domain.policies import utc_now, verify_synthetic_holder
 from .ports import OrderRepository
 
 
 class CheckoutService:
     """Processamento de compras com pagamento simulado."""
 
-    def __init__(self, repository: OrderRepository) -> None:
+    def __init__(
+        self,
+        repository: OrderRepository,
+        clock: Callable[[], datetime] = utc_now,
+    ) -> None:
         """Receba o repositório que mantém os pedidos e o estoque."""
         self.repository = repository
+        self.clock = clock
 
     def place_order(self, request: OrderRequest) -> Order:
         """Processe a compra ou devolva o resultado do mesmo envio."""
-        return self.repository.process_order(request, datetime.now(UTC))
+        return self.repository.process_order(request, self.clock())
 
     def list_orders(self, account_id: str) -> list[Order]:
         """Consulte as tentativas de compra da conta selecionada."""
         return self.repository.list_orders(account_id)
+
+    def get_order(self, account_id: str, order_id: str) -> Order:
+        """Consulte o estado atual do pedido da conta selecionada."""
+        return self.repository.get_order(account_id, order_id)
+
+    def complete_verification(
+        self, account_id: str, order_id: str, code: str | None,
+    ) -> Order:
+        """Valide o código fictício e conclua a verificação."""
+        return self.repository.complete_verification(
+            account_id, order_id, verify_synthetic_holder(code), self.clock(),
+        )
 
     def list_review_orders(self) -> list[Order]:
         """Liste pedidos em análise e revisões concluídas."""
@@ -36,7 +55,7 @@ class CheckoutService:
     def submit_appeal(self, account_id: str, order_id: str, text: str) -> None:
         """Valide e registre a contestação do comprador."""
         self.repository.submit_appeal(
-            account_id, order_id, _validate_note(text), datetime.now(UTC),
+            account_id, order_id, _validate_note(text), self.clock(),
         )
 
     def decide_review(
@@ -44,7 +63,7 @@ class CheckoutService:
     ) -> Order:
         """Valide a justificativa e aplique a decisão."""
         return self.repository.decide_review(
-            order_id, decision, _validate_note(note), datetime.now(UTC),
+            order_id, decision, _validate_note(note), self.clock(),
         )
 
 

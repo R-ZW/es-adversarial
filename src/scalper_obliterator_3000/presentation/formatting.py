@@ -15,8 +15,16 @@ def format_order_status(order: Order) -> str:
         return "Compra confirmada"
     if order.status is OrderStatus.IN_REVIEW:
         return "Compra em análise"
+    if order.status is OrderStatus.AWAITING_VERIFICATION:
+        return "Aguardando verificação de titular"
     if order.refusal_reason is RefusalReason.ACCOUNT_LIMIT:
         return "Pedido recusado por exceder o limite da conta"
     if order.refusal_reason is RefusalReason.INSUFFICIENT_STOCK:
         return "Pedido recusado por falta de ingressos"
+    if order.refusal_reason is RefusalReason.HOLDER_LIMIT:
+        return "Limite do titular atingido"
+    if order.refusal_reason is RefusalReason.VERIFICATION_FAILED:
+        return "Não foi possível verificar o titular"
+    if order.refusal_reason is RefusalReason.RESERVATION_EXPIRED:
+        return "Reserva expirada"
     return "Pedido recusado após análise"
