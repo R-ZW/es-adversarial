@@ -1,8 +1,9 @@
-"""Modelos de contas, eventos e sessões de venda."""
+"""Modelos de contas, eventos, vendas e pedidos."""
 
 import re
 from dataclasses import dataclass
 from datetime import datetime
+from enum import StrEnum
 
 
 @dataclass(frozen=True)
@@ -68,3 +69,48 @@ class CatalogEntry:
 
     event: Event
     sale: SaleSession | None
+
+
+class OrderStatus(StrEnum):
+    """Estados do pedido após o processamento da compra."""
+
+    CONFIRMED = "confirmed"
+    REFUSED = "refused"
+
+
+class RefusalReason(StrEnum):
+    """Motivos de recusa aplicáveis ao checkout."""
+
+    ACCOUNT_LIMIT = "account_limit"
+    INSUFFICIENT_STOCK = "insufficient_stock"
+
+
+@dataclass(frozen=True)
+class OrderRequest:
+    """Solicitação de compra com identificador estável no reenvio."""
+
+    id: str
+    account_id: str
+    sale_id: str
+    quantity: int
+
+    def __post_init__(self) -> None:
+        """Valide a quantidade representável pelo banco."""
+        if type(self.quantity) is not int or not 1 <= self.quantity < 2**63:
+            raise ValueError("Informe uma quantidade inteira positiva.")
+
+
+@dataclass(frozen=True)
+class Order:
+    """Resultado persistido de uma tentativa de compra."""
+
+    request: OrderRequest
+    unit_price_cents: int
+    status: OrderStatus
+    refusal_reason: RefusalReason | None
+    created_at: datetime
+
+    @property
+    def total_cents(self) -> int:
+        """Calcule o valor solicitado em centavos."""
+        return self.unit_price_cents * self.request.quantity

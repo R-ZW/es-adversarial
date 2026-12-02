@@ -1,11 +1,21 @@
-"""Persistência de contas, eventos e sessões de venda em SQLite."""
+"""Persistência da bilheteria em SQLite."""
 
 import sqlite3
 from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 
-from ..domain.models import Account, CatalogEntry, Event, SaleSession
+from ..domain.models import (
+    Account,
+    CatalogEntry,
+    Event,
+    Order,
+    OrderRequest,
+    OrderStatus,
+    RefusalReason,
+    SaleSession,
+)
+from ..domain.policies import evaluate_order
 
 
 class SQLiteTicketingRepository:
@@ -139,3 +149,121 @@ class SQLiteTicketingRepository:
             if sale_row is None:
                 raise ValueError("Evento não encontrado.")
             return SaleSession(**dict(sale_row))
+
+    def process_order(
+        self,
+        request: OrderRequest,
+        created_at: datetime,
+    ) -> Order:
+        """Leia a cota e o estoque sob a mesma trava da compra."""
+        with closing(self._connect()) as connection, connection:
+            connection.execute("BEGIN IMMEDIATE")
+            existing_row = connection.execute(
+                "SELECT * FROM orders WHERE id = ?",
+                (request.id,),
+            ).fetchone()
+            if existing_row is not None:
+                existing_order = _order_from_row(existing_row)
+                if existing_order.request != request:
+                    raise ValueError(
+                        "O identificador já pertence a outro pedido."
+                    )
+                return existing_order
+
+            sale_row = connection.execute(
+                """
+                SELECT events.price_cents, sale_sessions.account_limit,
+                       sale_sessions.available_quantity,
+                       (SELECT COALESCE(SUM(quantity), 0)
+                        FROM orders
+                        WHERE sale_id = sale_sessions.id
+                          AND account_id = accounts.id
+                          AND status = 'confirmed') AS purchased_quantity
+                FROM sale_sessions
+                JOIN events ON events.id = sale_sessions.event_id
+                JOIN accounts ON accounts.id = ?
+                WHERE sale_sessions.id = ?
+                """,
+                (request.account_id, request.sale_id),
+            ).fetchone()
+            if sale_row is None:
+                raise ValueError("Conta ou venda indisponível.")
+
+            refusal_reason = evaluate_order(
+                requested_quantity=request.quantity,
+                purchased_quantity=sale_row["purchased_quantity"],
+                account_limit=sale_row["account_limit"],
+                available_quantity=sale_row["available_quantity"],
+            )
+            if refusal_reason is None:
+                status = OrderStatus.CONFIRMED
+                connection.execute(
+                    """
+                    UPDATE sale_sessions
+                    SET available_quantity = available_quantity - ?
+                    WHERE id = ?
+                    """,
+                    (request.quantity, request.sale_id),
+                )
+            else:
+                status = OrderStatus.REFUSED
+
+            order = Order(
+                request=request,
+                unit_price_cents=sale_row["price_cents"],
+                status=status,
+                refusal_reason=refusal_reason,
+                created_at=created_at,
+            )
+            connection.execute(
+                """
+                INSERT INTO orders (
+                    id, account_id, sale_id, quantity, unit_price_cents,
+                    status, refusal_reason, created_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    request.id,
+                    request.account_id,
+                    request.sale_id,
+                    request.quantity,
+                    order.unit_price_cents,
+                    order.status,
+                    order.refusal_reason,
+                    order.created_at.isoformat(),
+                ),
+            )
+            return order
+
+    def list_orders(self, account_id: str) -> list[Order]:
+        """Liste as tentativas da conta por data decrescente."""
+        with closing(self._connect()) as connection:
+            order_rows = connection.execute(
+                """
+                SELECT * FROM orders
+                WHERE account_id = ?
+                ORDER BY created_at DESC, id DESC
+                """,
+                (account_id,),
+            ).fetchall()
+        return [_order_from_row(order_row) for order_row in order_rows]
+
+
+def _order_from_row(order_row: sqlite3.Row) -> Order:
+    """Reconstrua a solicitação e seu desfecho a partir da linha."""
+    refusal_reason = order_row["refusal_reason"]
+    return Order(
+        request=OrderRequest(
+            id=order_row["id"],
+            account_id=order_row["account_id"],
+            sale_id=order_row["sale_id"],
+            quantity=order_row["quantity"],
+        ),
+        unit_price_cents=order_row["unit_price_cents"],
+        status=OrderStatus(order_row["status"]),
+        refusal_reason=(
+            RefusalReason(refusal_reason) if refusal_reason else None
+        ),
+        created_at=datetime.fromisoformat(order_row["created_at"]),
+    )

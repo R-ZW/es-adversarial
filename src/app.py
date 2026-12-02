@@ -5,11 +5,16 @@ from pathlib import Path
 import streamlit as st
 
 from scalper_obliterator_3000.application.accounts import AccountService
+from scalper_obliterator_3000.application.checkout import CheckoutService
 from scalper_obliterator_3000.application.sales import SalesService
 from scalper_obliterator_3000.infrastructure.sqlite_repository import (
     SQLiteTicketingRepository,
 )
 from scalper_obliterator_3000.presentation.accounts_view import select_buyer
+from scalper_obliterator_3000.presentation.checkout_view import (
+    show_checkout,
+    show_order_history,
+)
 from scalper_obliterator_3000.presentation.events_view import (
     show_catalog,
     show_event_management,
@@ -42,12 +47,24 @@ def main() -> None:
 
     if buyer is None:
         st.text("Perfil ativo · Visitante")
+        show_catalog(sales_service)
+        return
+
+    st.text(
+        f"Perfil ativo · Comprador · {buyer.display_name} "
+        f"(@{buyer.username})"
+    )
+    buyer_area = st.sidebar.radio(
+        "Área do comprador",
+        ("Catálogo", "Comprar ingressos", "Meus pedidos"),
+    )
+    checkout_service = CheckoutService(repository)
+    if buyer_area == "Comprar ingressos":
+        show_checkout(sales_service, checkout_service, buyer.id)
+    elif buyer_area == "Meus pedidos":
+        show_order_history(sales_service, checkout_service, buyer.id)
     else:
-        st.text(
-            f"Perfil ativo · Comprador · {buyer.display_name} "
-            f"(@{buyer.username})"
-        )
-    show_catalog(sales_service)
+        show_catalog(sales_service)
 
 
 if __name__ == "__main__":

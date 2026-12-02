@@ -1,8 +1,16 @@
-"""Contratos de persistência de contas, catálogo e vendas."""
+"""Contratos de persistência de contas, catálogo, vendas e pedidos."""
 
+from datetime import datetime
 from typing import Protocol
 
-from ..domain.models import Account, CatalogEntry, Event, SaleSession
+from ..domain.models import (
+    Account,
+    CatalogEntry,
+    Event,
+    Order,
+    OrderRequest,
+    SaleSession,
+)
 
 
 class AccountRepository(Protocol):
@@ -30,4 +38,20 @@ class CatalogRepository(Protocol):
 
     def open_manual_sale(self, event_id: str, sale_id: str) -> SaleSession:
         """Crie a venda manual ou devolva a sessão existente."""
+        ...
+
+
+class OrderRepository(Protocol):
+    """Operações que preservam a consistência dos pedidos e do saldo."""
+
+    def process_order(
+        self,
+        request: OrderRequest,
+        created_at: datetime,
+    ) -> Order:
+        """Grave o pedido e atualize o estoque na mesma transação."""
+        ...
+
+    def list_orders(self, account_id: str) -> list[Order]:
+        """Retorne os pedidos pertencentes à conta consultada."""
         ...

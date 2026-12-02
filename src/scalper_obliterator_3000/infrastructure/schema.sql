@@ -24,3 +24,23 @@ CREATE TABLE IF NOT EXISTS accounts (
     display_name TEXT NOT NULL CHECK (length(trim(display_name)) > 0),
     username TEXT NOT NULL UNIQUE
 );
+
+CREATE TABLE IF NOT EXISTS orders (
+    id TEXT PRIMARY KEY NOT NULL,
+    account_id TEXT NOT NULL REFERENCES accounts (id),
+    sale_id TEXT NOT NULL REFERENCES sale_sessions (id),
+    quantity INTEGER NOT NULL CHECK (quantity > 0),
+    unit_price_cents INTEGER NOT NULL CHECK (unit_price_cents >= 0),
+    status TEXT NOT NULL CHECK (status IN ('confirmed', 'refused')),
+    refusal_reason TEXT CHECK (
+        refusal_reason IN ('account_limit', 'insufficient_stock')
+    ),
+    created_at TEXT NOT NULL,
+    CHECK (
+        (status = 'confirmed' AND refusal_reason IS NULL)
+        OR (status = 'refused' AND refusal_reason IS NOT NULL)
+    )
+);
+
+CREATE INDEX IF NOT EXISTS orders_by_account_and_sale
+    ON orders (account_id, sale_id, status);

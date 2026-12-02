@@ -9,6 +9,7 @@ import streamlit as st
 
 from ..application.sales import SalesService
 from ..domain.models import CatalogEntry
+from .formatting import format_reais
 
 
 def show_catalog(sales_service: SalesService) -> None:
@@ -94,10 +95,8 @@ def _show_event_card(
         )
         st.subheader(escaped_title)
         st.caption(event.starts_at.strftime("%d/%m/%Y · %H:%M"))
-        price_in_reais = Decimal(event.price_cents).scaleb(-2)
-        formatted_price = f"{price_in_reais:.2f}".replace(".", ",")
         st.write(
-            f"R$ {formatted_price} por ingresso · "
+            f"{format_reais(event.price_cents)} por ingresso · "
             f"Limite de {account_limit} por conta"
         )
 
