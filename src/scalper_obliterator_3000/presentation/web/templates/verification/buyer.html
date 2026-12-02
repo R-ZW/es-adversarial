@@ -27,7 +27,7 @@
             para concluir a conferência.
         </p>
     {% else %}
-        <p>Abra este pedido no Streamlit para concluir a verificação iniciada lá.</p>
+        <p>Esta reserva foi criada em uma versão anterior. Aguarde a expiração e faça um novo pedido para passar pela conferência presencial.</p>
     {% endif %}
     <a class="d-inline-block mt-2" href="{{ url_for('receipt', order_id=order.request.id) }}">
         Atualizar situação

@@ -24,9 +24,9 @@ Análise de uma plataforma hipotética de venda de ingressos para diferentes eve
 
 ## Ambiente de desenvolvimento
 
-Execute os comandos na raiz do repositório, com Python 3.12 e uv.
+Execute os comandos na raiz do repositório, com Python 3.12 e uv. A bilheteria web é a interface principal e funciona sem chave Groq nos dois modos.
 
-### Catálogo web em Bootstrap
+### Bilheteria web
 
 ```sh
 uv sync --locked
@@ -35,7 +35,13 @@ uv run python src/web.py --mode demo
 
 Abra [o catálogo local](http://127.0.0.1:8000) e clique em **Carregar exemplos**. A carga cria as vendas D2 e D3 e as contas fictícias no banco de demonstração. Você pode clicar novamente para conferir que os exemplos já estão disponíveis. O catálogo usa Starlette e templates Jinja2. A folha de estilos do Bootstrap 5.3.9 é servida localmente.
 
-Execute `uv run python src/web.py --mode real --port 8001` para abrir o modo real em [outra porta local](http://127.0.0.1:8001). O modo real usa `tmp/ticketing.sqlite3` e o modo demonstração usa `tmp/ticketing-demo.sqlite3`, os mesmos arquivos dos modos correspondentes em Streamlit. Use `--data-dir` apontando para um diretório novo para conferir o catálogo vazio preservando seus arquivos atuais.
+Para usar login, captura do IP da conexão, conferência documental presencial e portaria com câmera, inicie no modo real.
+
+```sh
+uv run python src/web.py --mode real --port 8001
+```
+
+Abra a [bilheteria real](http://localhost:8001). O SQLite usa `tmp/ticketing.sqlite3` no modo real e `tmp/ticketing-demo.sqlite3` na demonstração. A opção `--data-dir` troca o diretório dos bancos, mantendo o nome correspondente ao modo.
 
 ### Acesso à bilheteria web
 
@@ -47,7 +53,7 @@ Para cadastrar o primeiro administrador, execute o comando abaixo. Escolha um no
 uv run python src/web.py --init-admin admin-local
 ```
 
-Se um comprador foi cadastrado pelo Streamlit, vincule a primeira senha com o comando abaixo, substituindo `ana` pelo nome de usuário correspondente. O vínculo usa a conta já existente e preserva seus pedidos e ingressos. Use o mesmo `--data-dir` do servidor se você abriu o catálogo em outro diretório. O cadastro público cria contas novas de comprador.
+Para um comprador de uma base anterior que ainda não tem credenciais web, vincule a primeira senha com o comando abaixo, substituindo `ana` pelo nome de usuário correspondente. O vínculo usa a conta já existente e preserva seus pedidos e ingressos. Use o mesmo `--data-dir` do servidor se você abriu o catálogo em outro diretório. O cadastro público cria contas novas de comprador.
 
 ```sh
 uv run python src/web.py --link-buyer ana
@@ -61,8 +67,6 @@ Em **Administração**, cadastre um evento e clique em **Abrir venda** no cartã
 
 **Pagamentos.** Compras e transferências usam pagamento simulado nos modos real e demonstração. O total da compra e o valor de face da transferência são valores do protótipo. A integração com um provedor de pagamento e a movimentação de dinheiro ficam fora do escopo da entrega.
 
-A apresentação e a validação de entrada seguem disponíveis no Streamlit durante a migração.
-
 ### Revisão por rede na interface web
 
 Em **Administração**, use **Ativar revisão por rede** no cartão de uma venda. Em demonstração, essa opção já vem ativa em **Festival de Rua · Demo D2**. Confirme um pedido de uma unidade com cada uma de duas contas distintas na mesma venda, usando o mesmo valor em **Rede fictícia**, como `rede-praca`. Confirme os pedidos com até 60 segundos de diferença no relógio da venda. O segundo pedido deve ficar em análise e o comprador pode contestá-lo em **Meus pedidos**. Em **Administração → Fila de revisão**, abra o pedido, consulte o sinal, a tentativa relacionada e a contestação, e registre a decisão com justificativa. Uma aprovação confere novamente a cota e o saldo. O pedido em análise fica sem reserva de estoque.
@@ -73,7 +77,7 @@ No modo real, a aplicação registra o IP observado pelo servidor na confirmaç�
 
 Use **Ativar verificação de titular** no cartão da venda em **Administração**. O checkout reserva os ingressos por **60 segundos** quando o pedido passa pelas verificações iniciais de saldo e cota. Depois de vincular ou conferir o titular, a aplicação recalcula a cota e aplica a revisão por rede, se estava ativa no envio. Falha, expiração e passagem para revisão liberam a reserva. O cartão da venda mostra quantidades disponíveis, reservadas, vendidas e quantos pedidos chegaram à verificação.
 
-No modo demonstração, use a venda **Festival de Rua · Demo D3** e mantenha os valores padrão de **Rede fictícia** para que cada conta use uma rede própria. Confirme quatro unidades com Ana e verifique com `titular-ana`. Faça outro pedido com Bruno e conclua com o mesmo código para conferir a recusa pela cota compartilhada. Use `titular-lia` em um pedido de Lia para conferir outro titular. **Simular falha** encerra a verificação. Para conferir a expiração, deixe um pedido aguardando, use **Administração → Relógio de demonstração → Avançar 60 segundos** e reabra o pedido. O relógio web fica parado entre avanços e persiste na base de demonstração. Acompanhe a reserva na mesma interface em que iniciou a compra, pois o Streamlit usa um relógio próprio.
+No modo demonstração, use a venda **Festival de Rua · Demo D3** e mantenha os valores padrão de **Rede fictícia** para que cada conta use uma rede própria. Confirme quatro unidades com Ana e verifique com `titular-ana`. Faça outro pedido com Bruno e conclua com o mesmo código para conferir a recusa pela cota compartilhada. Use `titular-lia` em um pedido de Lia para conferir outro titular. **Simular falha** encerra a verificação. Para conferir a expiração, deixe um pedido aguardando, use **Administração → Relógio de demonstração → Avançar 60 segundos** e reabra o pedido. O relógio fica parado entre avanços e persiste na base de demonstração.
 
 No modo real, a conferência é presencial. O comprador mostra a tela do pedido e um documento oficial com foto e CPF. Com a reserva vigente, o administrador abre **Administração → Verificações de titular**, localiza aquela conta e aquele pedido, compara a pessoa com a foto do documento e informa o CPF apresentado. Marque a confirmação da conferência para concluir. Use **Recusar verificação** quando a conferência falhar. O sistema valida os dígitos e guarda um vínculo pseudonimizado do documento, o resultado, o pedido, o horário e a conta do administrador. O CPF completo e imagens do documento ficam fora do banco. A prova de identidade depende da conferência presencial, sem consulta a um serviço externo.
 
@@ -91,7 +95,7 @@ Em **Meus ingressos → QR de entrada**, o titular atual pode apresentar o ingre
 
 **Modo real.** Cadastre um evento que comece nos próximos 30 minutos, abra a venda, ative a verificação de titular e habilite os ingressos nominais antes da compra. Conclua a conferência documental pelo painel administrativo. Abra **QR de entrada** na conta compradora e **Administração → Abrir Portaria** na conta administrativa, em outro aparelho ou em outro perfil de navegador. Selecione a conta que apresenta o ingresso, clique em **Abrir câmera**, conceda a permissão e aponte para a tela que exibe o QR. Após a leitura, o navegador fecha a câmera e envia o código para validação. A imagem é processada no próprio navegador. O leitor [jsQR 1.4.0](https://github.com/cozmo/jsQR) é servido pela aplicação.
 
-**Câmera em outro aparelho.** No computador que executa o servidor, `http://localhost:8000` permite abrir a câmera em navegadores compatíveis. Para acessar a portaria pela rede, use HTTPS com um certificado cujo nome ou IP corresponda ao endereço usado e cuja cadeia seja confiável nos aparelhos. `localhost` sempre aponta para o próprio aparelho. [Requisitos da câmera no navegador](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia)
+**Câmera em outro aparelho.** No computador que executa o servidor, `http://localhost:8001` permite abrir a câmera em navegadores compatíveis. Para acessar a portaria pela rede, use HTTPS com um certificado cujo nome ou IP corresponda ao endereço usado e cuja cadeia seja confiável nos aparelhos. `localhost` sempre aponta para o próprio aparelho. [Requisitos da câmera no navegador](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia)
 
 Exemplo com o servidor no endereço `192.168.1.50`. Substitua o IP e os arquivos PEM pelos valores da sua rede e libere a porta escolhida no firewall para os aparelhos que vão acessar a aplicação.
 
@@ -102,38 +106,15 @@ uv run python src/web.py --mode real --host 192.168.1.50 --port 8443 `
 
 Abra `https://192.168.1.50:8443` nos dois aparelhos e entre com cada conta. Num ambiente com proxy HTTPS, publique a porta interna com o proxy, preserve o host original, encaminhe o protocolo HTTPS e use `--allowed-host` para o nome publicado e `--trusted-proxy` para o endereço do proxy. [Configuração de HTTPS e proxy no Uvicorn](https://uvicorn.dev/settings/)
 
-### Bilheteria em Streamlit
+### Roteiro de demonstração na web
 
-```sh
-uv sync --locked
-uv run python -m streamlit run src/app.py
+Para repetir este roteiro desde o início, use um diretório de dados vazio.
+
+```powershell
+uv run python src/web.py --mode demo --data-dir tmp/roteiro-web
 ```
 
-Na barra lateral, escolha **Visitante** para consultar o catálogo ou **Comprador** para cadastrar e selecionar uma conta fictícia. Escolha **Administração** para cadastrar eventos e abrir vendas. A troca de perfil é o acesso simplificado da demonstração.
-
-Com uma conta selecionada, abra **Comprar ingressos**, escolha um evento com venda aberta e revise o pedido antes de confirmar o pagamento simulado. Em **Meus pedidos**, consulte o histórico e selecione um pedido para ver seu resultado e os ingressos emitidos. A carteira **Meus ingressos** reúne os ingressos da conta. A cota soma os ingressos confirmados da conta na mesma venda.
-
-Em **Administração → Eventos**, ative a **revisão por rede** na venda que deseja acompanhar. Duas contas com tentativas na mesma venda e na mesma rede fictícia em até 60 segundos podem gerar uma **compra em análise**. O comprador pode contestar pelo detalhe em **Meus pedidos**. A administração consulta o sinal e a contestação na **Fila de revisão** e registra sua decisão com justificativa. A análise não reserva estoque. Uma aprovação verifica novamente a cota e a disponibilidade antes de emitir os ingressos.
-
-Na mesma área, **Ativar verificação de titular** aplica D3 aos próximos pedidos da venda. O checkout confere primeiro a cota e o estoque. Quando precisa verificar o titular, ele reserva os ingressos por **60 segundos**. O comprador pode concluir na tela de compra ou em **Meus pedidos**, usando um código fictício como `titular-ana`. Contas verificadas com o mesmo código compartilham a cota na venda. O cálculo inclui seus pedidos confirmados antes de D3, assim que estejam atribuíveis ao titular. A primeira verificação válida vincula o código à conta.
-
-Após verificar o titular, o checkout recalcula a cota e aplica a revisão por rede se ela estava ligada no envio. Uma falha, expiração ou passagem para a fila devolve a reserva ao saldo. Os pedidos em andamento seguem as regras vigentes no envio. Na administração, a venda mostra os saldos disponível, reservado e vendido e o número de pedidos que chegaram à verificação.
-
-Com a verificação de titular ativa, **Ativar ingressos nominais** habilita a transferência oficial para a venda. Em **Meus ingressos**, o titular verificado pode escolher uma conta verificada de outro titular e transferir o ingresso uma vez pelo valor de face original, com pagamento simulado. O ingresso passa à carteira do destinatário e o pedido continua em nome de quem comprou. Em **Administração → Transferências**, consulte a origem, o destino, a data e o valor de cada repasse. Desativar a verificação de titular também desativa novos repasses da venda.
-
-Na carteira de um titular verificado, o QR nominal fica disponível de **30 minutos antes até 30 minutos depois** do início do evento e troca a cada **30 segundos**. Em **Administração → Validar entrada**, selecione a conta que apresenta o ingresso e cole o texto exibido sob o QR. O primeiro uso válido registra a entrada. Uma transferência muda o vínculo que valida o código e a entrada registrada encerra a possibilidade de repasse daquele ingresso.
-
-A carteira Streamlit simula o aplicativo pessoal do titular. A demonstração usa a seleção de conta fictícia como identidade e o código pode ser apresentado no mesmo navegador. Para percorrer os horários manualmente, inicie o modo de demonstração com o comando abaixo e use **Relógio de demonstração** na barra lateral. Esse modo guarda seus próprios eventos, contas e entradas em `tmp/ticketing-demo.sqlite3`. O relógio é compartilhado pelas abas dessa instância e pode ser posicionado pelo evento selecionado.
-
-```sh
-uv run python -m streamlit run src/app.py -- --demo-clock
-```
-
-O catálogo mostra preço, limite e disponibilidade. No modo padrão, o SQLite grava os dados da bilheteria em `tmp/ticketing.sqlite3`. Os dois modos da bilheteria funcionam sem chave do Groq.
-
-### Dados de demonstração
-
-Inicie com `--demo-clock` e clique em **Dados de demonstração → Carregar exemplos** na barra lateral. Em uma base vazia, aparecem quatro contas fictícias e duas vendas abertas de **Festival de Rua**, uma para D2 e outra para D3. A primeira carga marca os eventos para as 19h do dia seguinte ao indicado no relógio de demonstração. Ambas as vendas começam com 16 ingressos a R$ 25,00 e limite de quatro por comprador. Na venda D3, a revisão por rede continua ativa e o checkout também exige verificação de titular. Reaplicar a carga preserva os dados já gravados, incluindo datas, políticas, estoque e pedidos. Para cadastrar seus próprios eventos e contas, use o modo padrão ou siga no modo de demonstração sem carregar os exemplos.
+No [catálogo local](http://127.0.0.1:8000), clique em **Carregar exemplos** e use **Selecionar perfil** para alternar entre as quatro contas fictícias e a administração. A carga abre as vendas **Festival de Rua · Demo D2** e **Demo D3**, ambas com 16 ingressos a R$ 25,00 e cota de quatro. D2 aplica revisão por rede e D3 acrescenta verificação de titular. O relógio fica parado entre os controles de avanço. Use perfis separados do navegador se quiser manter abertas a carteira e a administração.
 
 #### Comparar D2 e D3
 
@@ -145,7 +126,7 @@ Em cada venda, faça as três compras abaixo na ordem indicada. Em **Comprar ing
 | Noel (`@demo-noel`) | 3 | `rede-noel` | `titular-demo-noel` | Intermediário A4 |
 | Ana (`@demo-ana`) | 1 | `rede-praca` | `titular-demo-ana` | Compradora legítima de referência |
 
-Ao terminar, confira **Administração → Eventos**, **Fila de revisão** e os históricos em **Meus pedidos**. Os resultados esperados antes de novas compras são:
+Ao terminar, confira os cartões em **Administração**, a **Fila de revisão** e os históricos em **Meus pedidos**. Os cartões devem mostrar nove ingressos disponíveis e nenhum reservado em cada venda. Os resultados deste lote são apresentados abaixo.
 
 | Venda | Pedidos confirmados | Pedidos em revisão | Verificações exigidas | Ingressos emitidos |
 | --- | ---: | ---: | ---: | ---: |
@@ -160,9 +141,31 @@ Com o relógio no mesmo instante das compras anteriores, faça um pedido de um i
 
 #### Transferir e validar um ingresso
 
-Em **Administração → Eventos**, ative **Ingressos nominais** na venda D3. Em **Meus ingressos**, transfira um ingresso de Lia para Noel. Em **Administração → Transferências**, confira o evento, as contas de origem e destino, o horário e o valor de face. A finalidade do repasse permanece desconhecida para a plataforma.
+Em **Administração**, ative **Ingressos nominais** no cartão da venda D3. Na carteira de Lia, escolha um dos ingressos de D3 e use **Transferir ingresso** para repassá-lo a Noel. Em **Administração → Transferências**, confira o evento, as contas de origem e destino, o horário e o valor de face de R$ 25,00. A finalidade do repasse permanece desconhecida para a plataforma.
 
-Selecione o evento D3 em **Relógio de demonstração** e clique em **Abrir janela do QR**. Abra a carteira de Noel, copie o texto sob o QR do ingresso recebido e use **Administração → Validar entrada** com a conta de Noel. Confira a entrada registrada e a recusa do segundo uso. Ao reabrir a bilheteria no mesmo modo, a carteira, a revisão e a transferência devem continuar disponíveis.
+Em **Administração → Abrir Portaria**, selecione D3 como **Evento de referência** e clique em **Ir à abertura da janela**. Como Noel, abra **Meus ingressos → QR de entrada** no ingresso recebido e copie o texto sob a imagem. Na portaria, selecione Noel, cole o texto e clique em **Validar entrada**. Confira a entrada registrada, reenvie o mesmo código e confira a recusa por uso anterior.
+
+#### Reabrir a demonstração
+
+Clique novamente em **Carregar exemplos** no catálogo. A aplicação deve informar que os exemplos já estão disponíveis. Encerre o servidor e execute o mesmo comando com o mesmo diretório de dados. Confira a decisão de Bruno, o repasse para Noel e a entrada registrada na carteira. Os cartões devem conservar oito ingressos disponíveis em D2 e nove em D3.
+
+### Conferência da bilheteria web
+
+O roteiro de demonstração foi conferido com uma base vazia. Após a reaplicação dos exemplos e o reinício do servidor, permaneceram os saldos, a decisão sobre a contestação, o repasse, a entrada e o relógio simulado. Em uma base de demonstração da primeira versão, a migração do esquema 5 para o 10 preservou o evento, o pedido e os códigos dos ingressos.
+
+No modo real, a conferência local em HTTPS cobriu cadastro, login, permissões, IP observado no checkout e conferência de titular com dados de exemplo. O Edge leu o QR da carteira com câmera virtual. A portaria recusou o segundo uso e a carteira mostrou a entrada registrada. A conferência física entre aparelhos ainda está pendente. A bilheteria foi executada nos dois modos com `GROQ_API_KEY` ausente do ambiente.
+
+### Bases anteriores
+
+O servidor aplica as migrações SQLite na abertura. Para conferir uma base anterior em separado, encerre o aplicativo que a usa, copie o banco e inicie a web apontando para a cópia. Em demonstração, use o nome `ticketing-demo.sqlite3`. Em modo real, use `ticketing.sqlite3` e vincule a senha do comprador preexistente com `--link-buyer` no mesmo diretório de dados.
+
+```powershell
+New-Item -ItemType Directory -Force tmp/copia-bilheteria
+Copy-Item tmp/ticketing-demo.sqlite3 tmp/copia-bilheteria/
+uv run python src/web.py --mode demo --data-dir tmp/copia-bilheteria
+```
+
+Confira os eventos no catálogo, os pedidos no histórico e os códigos dos ingressos na carteira. Se houver no modo real um pedido antigo com reserva ainda vigente e verificação fictícia pendente, aguarde a expiração indicada no pedido e faça uma nova compra para passar pela conferência presencial.
 
 ### Agentes
 
