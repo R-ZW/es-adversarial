@@ -11,13 +11,9 @@ __pycache__/
 /build/
 /dist/
 
-# Caches e resultados de ferramentas de desenvolvimento
-.pytest_cache/
+# Caches de ferramentas de desenvolvimento
 .ruff_cache/
 .mypy_cache/
-.coverage
-.coverage.*
-htmlcov/
 
 # Dados e registros locais
 /tmp/

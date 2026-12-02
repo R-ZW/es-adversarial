@@ -24,14 +24,20 @@ Análise de uma plataforma hipotética de venda de ingressos para diferentes eve
 
 ## Ambiente de desenvolvimento
 
-O projeto usa Python 3.12, uv e Agno com o provedor Groq. Na raiz do repositório, instale as dependências e execute o ponto de entrada inicial:
+Os comandos abaixo instalam as dependências e abrem a bilheteria. Execute-os na raiz do repositório, com Python 3.12 e uv.
 
 ```sh
-uv sync
-uv run python src/main.py
+uv sync --locked
+uv run python -m streamlit run src/app.py
 ```
 
-Para a integração com o Groq, crie um arquivo `.env` a partir do [modelo de configuração](.env.example) e preencha `GROQ_API_KEY`.
+Escolha **Administração** na barra lateral para cadastrar um evento e abrir sua venda. Em **Catálogo**, confira o preço, o limite por conta e a disponibilidade. O SQLite grava os eventos e as vendas em `tmp/ticketing.sqlite3`. A bilheteria funciona sem chave do Groq.
+
+Para rodar a saudação dos agentes Agno, preencha `GROQ_API_KEY` no arquivo `.env` e use o comando abaixo. O repositório inclui um [modelo de configuração](.env.example).
+
+```sh
+uv run python src/main.py
+```
 
 ## Sumário
 
@@ -265,7 +271,7 @@ O prefixo **AM** evita confusão com as estratégias A1 a A4 do revendedor na se
 - **AM1:** Um **revendedor** pode **comprar quatro ingressos em cada uma de várias contas** por meio do **cadastro e da regra de limite por conta (E1, E2)**, aproveitando **o pressuposto de uma conta por interessado (P1)**, causando **concentração de ingressos acima da cota** sobre **a distribuição justa do estoque**.
 - **AM2:** Um **revendedor** pode **distribuir as compras por VPN ou redes diferentes** por meio da **correlação por IP (E3)**, aproveitando **o pressuposto de que o IP revela compras coordenadas (P2)**, causando **compras coordenadas não detectadas e concentração de ingressos** sobre **a distribuição justa do estoque**. A retenção de legítimos em redes compartilhadas é um possível efeito colateral da defesa baseada em IP.
 - **AM3:** Um **revendedor** pode **recrutar intermediários reais que compram em seus nomes e repassam os ingressos** por meio da **verificação de identidade (E5)**, aproveitando **o pressuposto de que identidade verificada impede a concentração (P3)**, causando **concentração com identidades válidas** sobre **a distribuição justa do estoque**.
-- **AM4:** Um **revendedor** pode **fazer compras de teste e comparar as respostas** por meio das **respostas da compra (E4)**, aproveitando **a falha do pressuposto de que as respostas não expõem critérios internos (P4)**, causando **adaptação mais rápida e barata às defesas** sobre **a eficácia dos controles**.
+- **AM4:** Um **revendedor** pode **fazer compras de sondagem e comparar as respostas** por meio das **respostas da compra (E4)**, aproveitando **a falha do pressuposto de que as respostas não expõem critérios internos (P4)**, causando **adaptação mais rápida e barata às defesas** sobre **a eficácia dos controles**.
 - **AM5:** Um **revendedor** pode **repassar ingressos nominais por transferências permitidas ou comprar em nome do destinatário final** por meio da **titularidade e transferência do ingresso (E6)**, aproveitando **a falha do pressuposto de que o controle nominal impede a revenda (P5)**, causando **a revenda de ingressos que passaram pelos controles** sobre **a distribuição justa e a confiança no ingresso nominal**.
 
 ### 4.4 Avaliação de riscos
@@ -294,7 +300,7 @@ Probabilidade e impacto em escala de 1 a 3; risco = probabilidade × impacto. As
 
    Se a concentração persistir via intermediários (AM3), a plataforma pode aplicar D4 como controle posterior à compra. O ingresso fica vinculado ao aplicativo do titular, com QR code rotativo disponibilizado perto do evento. A plataforma pode limitar e registrar as transferências oficiais e oferecê-las pelo valor de face para reduzir o incentivo à revenda por esse canal. A validação na entrada passa a usar o ingresso do titular atual. Nesse cenário, o benefício esperado sobre o repasse deve ser avaliado junto com o atrito para compradores legítimos, especialmente em caso de falha de acesso ao aplicativo ou necessidade legítima de transferência.
 2. **Informação revelada.** O revendedor aprende que a cota passou a ser por pessoa, que o documento é o identificador decisivo e em que momento a verificação ocorre. Com respostas uniformes, não sabe mais qual sinal causou uma retenção, mas ainda vê sua taxa de aprovação.
-3. **Adaptação do adversário.** Pela cadeia de melhores respostas da seção 2.5, o revendedor passa para **AM3**: intermediários reais ou documentos de familiares, cada um com até quatro ingressos. Também pode testar se contas antigas escapam da verificação.
+3. **Adaptação do adversário.** Pela cadeia de melhores respostas da seção 2.5, o revendedor passa para **AM3**: intermediários reais ou documentos de familiares, cada um com até quatro ingressos. Também pode verificar se contas antigas escapam da verificação.
 4. **Efeitos colaterais.** Compradores legítimos fornecem dados pessoais e gastam mais tempo no checkout; quem não tem documento aceito ou enfrenta falha no serviço externo pode perder a compra; grupos com mais de quatro pessoas precisam de outro titular. A plataforma passa a guardar dados sensíveis, com coleta mínima e prazo de retenção definido.
 5. **Risco residual.** A cota por titular contém a concentração por contas ligadas ao mesmo documento, mas cada intermediário ainda pode comprar dentro da própria cota. D4 dificulta o repasse depois da emissão. O controle cobre a titularidade e as transferências registradas, e a plataforma continua sem observar acordos externos. As notas abaixo são estimativas qualitativas da cota por titular e das demais medidas iniciais da seção 4.5. O efeito adicional do QR code rotativo sobre AM3 e AM5 permanece uma hipótese a avaliar.
 

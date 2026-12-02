@@ -1,0 +1,115 @@
+"""Persistência de eventos e sessões de venda em SQLite."""
+
+import sqlite3
+from contextlib import closing
+from datetime import datetime
+from pathlib import Path
+
+from ..domain.models import CatalogEntry, Event, SaleSession
+
+
+class SQLiteCatalogRepository:
+    """Repositório do catálogo em um banco SQLite local."""
+
+    def __init__(self, database_path: Path) -> None:
+        """Receba o caminho do arquivo do banco de dados."""
+        self.database_path = database_path
+
+    def initialize(self) -> None:
+        """Crie o diretório e aplique o esquema ao banco local."""
+        self.database_path.parent.mkdir(parents=True, exist_ok=True)
+        schema_path = Path(__file__).with_name("schema.sql")
+        schema = schema_path.read_text(encoding="utf-8")
+        with closing(self._connect()) as connection:
+            connection.executescript(schema)
+
+    def _connect(self) -> sqlite3.Connection:
+        """Abra uma conexão com chaves estrangeiras habilitadas."""
+        connection = sqlite3.connect(self.database_path)
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA foreign_keys = ON")
+        return connection
+
+    def add_event(self, event: Event) -> None:
+        """Grave um evento em uma transação."""
+        with closing(self._connect()) as connection, connection:
+            connection.execute(
+                """
+                INSERT INTO events (
+                    id, name, starts_at, price_cents, capacity, account_limit
+                )
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    event.id,
+                    event.name,
+                    event.starts_at.isoformat(),
+                    event.price_cents,
+                    event.capacity,
+                    event.account_limit,
+                ),
+            )
+
+    def list_events(self) -> list[CatalogEntry]:
+        """Liste eventos por data e inclua aqueles com venda fechada."""
+        with closing(self._connect()) as connection:
+            catalog_rows = connection.execute(
+                """
+                SELECT events.*, sale_sessions.id AS sale_id, initial_capacity,
+                       available_quantity,
+                       sale_sessions.account_limit AS sale_limit
+                FROM events
+                LEFT JOIN sale_sessions ON sale_sessions.event_id = events.id
+                ORDER BY starts_at, name, events.id
+                """
+            ).fetchall()
+
+        catalog_entries: list[CatalogEntry] = []
+        for catalog_row in catalog_rows:
+            event = Event(
+                id=catalog_row["id"],
+                name=catalog_row["name"],
+                starts_at=datetime.fromisoformat(catalog_row["starts_at"]),
+                price_cents=catalog_row["price_cents"],
+                capacity=catalog_row["capacity"],
+                account_limit=catalog_row["account_limit"],
+            )
+            sale = None
+            if catalog_row["sale_id"] is not None:
+                sale = SaleSession(
+                    id=catalog_row["sale_id"],
+                    event_id=event.id,
+                    initial_capacity=catalog_row["initial_capacity"],
+                    available_quantity=catalog_row["available_quantity"],
+                    account_limit=catalog_row["sale_limit"],
+                )
+            catalog_entries.append(CatalogEntry(event=event, sale=sale))
+        return catalog_entries
+
+    def open_manual_sale(self, event_id: str, sale_id: str) -> SaleSession:
+        """Abra uma venda ou devolva a sessão existente."""
+        with closing(self._connect()) as connection, connection:
+            connection.execute(
+                """
+                INSERT INTO sale_sessions (
+                    id, event_id, initial_capacity, available_quantity,
+                    account_limit
+                )
+                SELECT ?, id, capacity, capacity, account_limit
+                FROM events
+                WHERE id = ?
+                ON CONFLICT (event_id) DO NOTHING
+                """,
+                (sale_id, event_id),
+            )
+            sale_row = connection.execute(
+                """
+                SELECT id, event_id, initial_capacity, available_quantity,
+                       account_limit
+                FROM sale_sessions WHERE event_id = ?
+                """,
+                (event_id,),
+            ).fetchone()
+            if sale_row is None:
+                raise ValueError("Evento não encontrado.")
+            return SaleSession(**dict(sale_row))
