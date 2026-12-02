@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Verificações de titular{% endblock %}
+
+{% block content %}
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <h1 class="catalog-title mb-0">Verificações de titular</h1>
+        <a href="{{ url_for('administration') }}">Voltar à Administração</a>
+    </div>
+    {% if selected %}
+        {% set order = selected.order %}
+        {% set buyer = buyers[order.request.account_id] %}
+        <section class="empty-catalog rounded-3 p-4 mb-4" aria-labelledby="selected-verification">
+            <h2 id="selected-verification" class="h4 text-body">Pedido {{ order.request.id[:8] }}</h2>
+            <p class="mb-1">{{ sale_names[order.request.sale_id] }} · {{ order.request.quantity }} ingresso(s)</p>
+            <p class="mb-1">{{ buyer.display_name }} (@{{ buyer.username }})</p>
+            <p class="fw-semibold">{{ order | order_status }}</p>
+            {% if error %}
+                <p class="alert alert-danger" role="alert">{{ error }}</p>
+            {% endif %}
+            {% if selected.decided_at %}
+                <p class="mb-0">
+                    {{ 'Titular verificado' if selected.verified else 'Verificação recusada' }}
+                    · {{ selected.decided_at.astimezone().strftime('%d/%m/%Y %H:%M:%S') }}
+                </p>
+            {% elif order.status == "awaiting_verification" %}
+                <p class="mb-2">
+                    Reserva até {{ order.reservation_expires_at.astimezone().strftime('%d/%m/%Y %H:%M:%S') }}.
+                </p>
+                <p>Confira a tela do pedido e compare a pessoa ao documento oficial com foto. Registre o CPF exibido no documento.</p>
+                <form method="post" action="{{ url_for('decide_verification', order_id=order.request.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <label class="form-label" for="cpf">CPF do documento apresentado</label>
+                    <input class="form-control mb-3" id="cpf" name="cpf" type="text"
+                           inputmode="numeric" autocomplete="off" maxlength="14" required>
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" id="checked" name="checked" type="checkbox" value="yes" required>
+                        <label class="form-check-label" for="checked">Conferi o documento e a identidade do titular.</label>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button class="btn btn-demo" type="submit" name="action" value="verify">Confirmar titular</button>
+                        <button class="btn btn-outline-danger" type="submit" name="action" value="reject" formnovalidate>Recusar verificação</button>
+                    </div>
+                </form>
+            {% endif %}
+        </section>
+    {% endif %}
+    {% if records %}
+        <ul class="list-group" aria-label="Pedidos de verificação">
+            {% for record in records %}
+                {% set order = record.order %}
+                {% set buyer = buyers[order.request.account_id] %}
+                <li class="list-group-item p-3">
+                    <a class="d-flex flex-wrap justify-content-between gap-2 text-reset text-decoration-none"
+                       href="{{ url_for('verification_detail', order_id=order.request.id) }}">
+                        <span>Pedido {{ order.request.id[:8] }} · {{ buyer.display_name }} · {{ sale_names[order.request.sale_id] }}</span>
+                        <strong>{{ order | order_status }}</strong>
+                    </a>
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p class="empty-catalog rounded-3 p-4">Nenhum pedido de conferência documental.</p>
+    {% endif %}
+{% endblock %}

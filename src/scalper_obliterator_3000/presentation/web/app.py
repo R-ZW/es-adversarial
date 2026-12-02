@@ -26,8 +26,10 @@ from ...infrastructure.web_access import SQLiteWebRepository
 from ..formatting import format_order_status, format_reais
 from .access import AccessPages
 from .events import EventPages
+from .forms import form_text
 from .orders import OrderPages
 from .reviews import ReviewPages
+from .verifications import VerificationPages
 
 
 class WebMode(StrEnum):
@@ -50,27 +52,36 @@ def create_app(mode: WebMode, data_directory: Path) -> Starlette:
     """Monte as rotas e os serviços para um modo da bilheteria."""
     is_demo = mode is WebMode.DEMO
     repository = SQLiteWebRepository(database_path(mode, data_directory))
+    if is_demo:
+        repository.clock = repository.demo_now
     sales_service = SalesService(repository)
     web_directory = Path(__file__).resolve().parent
     templates = Jinja2Templates(directory=web_directory / "templates")
     templates.env.filters["reais"] = format_reais
     templates.env.filters["order_status"] = format_order_status
     accounts = AccountService(repository)
-    checkout = CheckoutService(repository)
+    checkout = CheckoutService(repository, repository.clock)
     access = AccessPages(
         AccessService(repository), accounts, templates, is_demo,
     )
-    event_pages = EventPages(access, sales_service)
+    event_pages = EventPages(
+        access, sales_service, repository.clock if is_demo else None,
+    )
     order_pages = OrderPages(
         access, sales_service, checkout,
         TicketService(repository), repository,
     )
     review_pages = ReviewPages(access, sales_service, accounts, checkout)
+    verification_pages = VerificationPages(
+        access, accounts, checkout, sales_service,
+    )
 
     @asynccontextmanager
     async def lifespan(_: Starlette) -> AsyncIterator[None]:
         """Inicialize o banco escolhido antes de receber requisições."""
         repository.initialize()
+        if is_demo:
+            repository.initialize_demo_clock()
         yield
 
     def catalog(request: Request, *, error: str | None = None) -> Response:
@@ -99,6 +110,20 @@ def create_app(mode: WebMode, data_directory: Path) -> Starlette:
             examples=result,
         )
         return RedirectResponse(location, status_code=303)
+
+    async def advance_demo_clock(request: Request) -> Response:
+        """Avance o relógio de demonstração por um intervalo previsto."""
+        await run_in_threadpool(
+            access.require_role, request, AccessRole.ADMIN,
+        )
+        form = await access.verified_form(request)
+        seconds = form_text(form, "seconds")
+        if seconds not in ("30", "60"):
+            raise HTTPException(422, "Escolha um intervalo do relógio.")
+        await run_in_threadpool(repository.advance_demo_clock, int(seconds))
+        return RedirectResponse(
+            request.url_for("administration"), status_code=303,
+        )
 
     routes: list[Route | Mount] = [
         Route("/", catalog, name="catalog"),
@@ -130,6 +155,11 @@ def create_app(mode: WebMode, data_directory: Path) -> Starlette:
             "/administracao/vendas/{sale_id}/revisao",
             event_pages.set_network_review, methods=["POST"],
             name="set_network_review",
+        ),
+        Route(
+            "/administracao/vendas/{sale_id}/titular",
+            event_pages.set_holder_verification, methods=["POST"],
+            name="require_holder_verification",
         ),
         Route(
             "/administracao/revisoes", review_pages.queue, name="reviews",
@@ -164,6 +194,14 @@ def create_app(mode: WebMode, data_directory: Path) -> Starlette:
                 "/demo/acesso", access.demo_access, methods=["GET", "POST"],
                 name="demo_access",
             ),
+            Route(
+                "/demo/relogio", advance_demo_clock, methods=["POST"],
+                name="advance_demo_clock",
+            ),
+            Route(
+                "/pedidos/{order_id}/verificacao", order_pages.verify_holder,
+                methods=["POST"], name="verify_holder",
+            ),
         ])
     else:
         routes.extend([
@@ -174,6 +212,19 @@ def create_app(mode: WebMode, data_directory: Path) -> Starlette:
             Route(
                 "/cadastro", access.register, methods=["GET", "POST"],
                 name="register",
+            ),
+            Route(
+                "/administracao/verificacoes", verification_pages.show,
+                name="verifications",
+            ),
+            Route(
+                "/administracao/verificacoes/{order_id}",
+                verification_pages.show, name="verification_detail",
+            ),
+            Route(
+                "/administracao/verificacoes/{order_id}/decisao",
+                verification_pages.decide, methods=["POST"],
+                name="decide_verification",
             ),
         ])
     return Starlette(

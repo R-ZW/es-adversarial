@@ -13,7 +13,7 @@
             <dd>{{ event.price_cents | reais }}</dd>
             <dt>Disponíveis agora</dt>
             <dd>{{ sale.available_quantity }}</dd>
-            <dt>Limite por conta</dt>
+            <dt>Limite por {{ 'titular' if sale.holder_verification_required else 'conta' }}</dt>
             <dd>{{ sale.account_limit }}</dd>
             <dt>Quantidade</dt>
             <dd>{{ draft.quantity }}</dd>
@@ -24,6 +24,9 @@
             <dt class="fw-semibold">Total</dt>
             <dd>{{ (event.price_cents * draft.quantity) | reais }}</dd>
         </dl>
+        {% if sale.holder_verification_required %}
+            <p>A venda exige verificação de titular. O pedido ficará reservado por até 60 segundos.</p>
+        {% endif %}
         {% if sale.network_review_enabled %}
             <p class="text-body-secondary">A venda aplica revisão por rede.</p>
         {% endif %}

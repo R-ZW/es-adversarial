@@ -3,7 +3,14 @@
 from collections.abc import Callable
 from datetime import datetime
 
-from ..domain.models import Order, OrderRequest, ReviewDecision, ReviewDetails
+from ..domain.holder_documents import normalize_cpf
+from ..domain.models import (
+    AdministrativeVerification,
+    Order,
+    OrderRequest,
+    ReviewDecision,
+    ReviewDetails,
+)
 from ..domain.policies import utc_now, verify_synthetic_holder
 from .ports import OrderRepository
 
@@ -39,6 +46,23 @@ class CheckoutService:
         return self.repository.complete_verification(
             account_id, order_id, verify_synthetic_holder(code), self.clock(),
         )
+
+    def complete_administrative_verification(
+        self, account_id: str, order_id: str, administrator_id: str,
+        cpf: str | None,
+    ) -> Order:
+        """Registre a conferência do documento feita pelo administrador."""
+        document = normalize_cpf(cpf) if cpf is not None else None
+        return self.repository.complete_verification(
+            account_id, order_id, document, self.clock(),
+            administrator_id=administrator_id,
+        )
+
+    def list_administrative_verifications(
+        self,
+    ) -> list[AdministrativeVerification]:
+        """Liste os pedidos que passaram pela conferência documental."""
+        return self.repository.list_administrative_verifications()
 
     def list_review_orders(self) -> list[Order]:
         """Liste pedidos em análise e revisões concluídas."""

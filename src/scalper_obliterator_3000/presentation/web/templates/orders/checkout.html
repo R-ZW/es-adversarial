@@ -6,8 +6,6 @@
     <section class="access-card rounded-3 p-4" aria-label="Selecionar ingresso">
         {% if error %}
             <p class="alert alert-danger" role="alert">{{ error }}</p>
-        {% elif policy_notice %}
-            <p class="alert alert-info" role="status">{{ policy_notice }}</p>
         {% endif %}
         {% if available %}
             <form method="post" action="{{ url_for('checkout') }}">

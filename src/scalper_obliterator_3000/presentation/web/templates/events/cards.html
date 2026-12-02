@@ -30,6 +30,16 @@
                             {% if sale %}
                                 <dt>Disponíveis</dt>
                                 <dd>{{ sale.available_quantity }} de {{ sale.initial_capacity }}</dd>
+                                    {% if manage_events %}
+                                        <dt>Reservados</dt>
+                                        <dd>{{ sale.reserved_quantity }}</dd>
+                                        <dt>Vendidos</dt>
+                                        <dd>{{ sale.sold_quantity }}</dd>
+                                        {% if sale.holder_verification_required or sale.verification_count %}
+                                            <dt>Pedidos com verificação exigida</dt>
+                                            <dd>{{ sale.verification_count }}</dd>
+                                        {% endif %}
+                                    {% endif %}
                             {% else %}
                                 <dt>Capacidade</dt>
                                 <dd>{{ event.capacity }}</dd>
@@ -53,17 +63,24 @@
                                     {{ 'Desativar revisão por rede' if sale.network_review_enabled else 'Ativar revisão por rede' }}
                                 </button>
                             </form>
+                            <form class="mt-3" method="post"
+                                  action="{{ url_for('require_holder_verification', sale_id=sale.id) }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                <p class="mb-2">
+                                    Verificação de titular · {{ 'Ativada' if sale.holder_verification_required else 'Desativada' }}
+                                </p>
+                                <button class="btn btn-outline-secondary" type="submit" name="enabled"
+                                        value="{{ 'off' if sale.holder_verification_required else 'on' }}">
+                                    {{ 'Desativar verificação de titular' if sale.holder_verification_required else 'Ativar verificação de titular' }}
+                                </button>
+                            </form>
                         {% elif identity and identity.role == 'buyer' and sale and sale.available_quantity %}
-                            {% if sale.holder_verification_required %}
-                                <p class="text-body-secondary mt-4 mb-0">Compra pelo Streamlit</p>
-                            {% else %}
-                                <div class="mt-4">
-                                    <a class="btn btn-demo"
-                                       href="{{ url_for('checkout').include_query_params(venda=sale.id) }}">
-                                        Comprar ingressos
-                                    </a>
-                                </div>
-                            {% endif %}
+                            <div class="mt-4">
+                                <a class="btn btn-demo"
+                                   href="{{ url_for('checkout').include_query_params(venda=sale.id) }}">
+                                    Comprar ingressos
+                                </a>
+                            </div>
                         {% endif %}
                     </div>
                 </article>

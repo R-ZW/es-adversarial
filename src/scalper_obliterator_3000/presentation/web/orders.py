@@ -12,17 +12,16 @@ from ...application.checkout import CheckoutService
 from ...application.sales import SalesService
 from ...application.tickets import TicketService
 from ...domain.access import AccessRole
-from ...domain.models import Event, OrderRequest, SaleSession
+from ...domain.models import (
+    Event,
+    OrderRequest,
+    SaleSession,
+    VerificationMethod,
+)
 from ...domain.networks import fictional_network_label, ip_network_label
 from ...infrastructure.web_access import SQLiteWebRepository
 from .access import AccessPages
 from .forms import form_text, positive_integer
-
-POLICY_NOTICE = (
-    "Esta venda exige verificação de titular. "
-    "Use o Streamlit para concluir a compra durante a migração."
-)
-
 
 class OrderPages:
     """Use a conta da sessão nas consultas e na confirmação do pedido."""
@@ -65,8 +64,6 @@ class OrderPages:
         try:
             if selection is None:
                 raise ValueError("Selecione um evento com venda aberta.")
-            if _requires_other_interface(selection[1]):
-                raise ValueError(POLICY_NOTICE)
             draft = OrderRequest(
                 uuid4().hex, account_id, sale_id,
                 positive_integer(quantity, "A quantidade"),
@@ -105,6 +102,10 @@ class OrderPages:
             await run_in_threadpool(self._checkout_sale, draft.sale_id)
             order_request = replace(
                 draft, network_label=self._network_label(request, draft),
+                verification_method=(
+                    VerificationMethod.SYNTHETIC if self.access.is_demo
+                    else VerificationMethod.ADMINISTRATIVE
+                ),
             )
             try:
                 await run_in_threadpool(
@@ -150,6 +151,26 @@ class OrderPages:
             )
         return self._receipt_redirect(request, order_id)
 
+    async def verify_holder(self, request: Request) -> Response:
+        """Conclua a verificação fictícia do pedido da conta atual."""
+        account_id = await run_in_threadpool(self._buyer_id, request)
+        form = await self.access.verified_form(request)
+        order_id = request.path_params["order_id"]
+        action = form_text(form, "action")
+        if action not in ("verify", "fail"):
+            raise HTTPException(422, "Selecione o resultado da verificação.")
+        code = form_text(form, "holder_code") if action == "verify" else None
+        try:
+            await run_in_threadpool(
+                self.checkout.complete_verification, account_id, order_id,
+                code,
+            )
+        except ValueError as error:
+            return await run_in_threadpool(
+                self._receipt_page, request, error=str(error),
+            )
+        return self._receipt_redirect(request, order_id)
+
     def _receipt_page(
         self, request: Request, *, error: str | None = None,
     ) -> Response:
@@ -169,6 +190,7 @@ class OrderPages:
                 "event": event,
                 "tickets": tickets,
                 "appeal": self.checkout.get_appeal(account_id, order_id),
+                "verification_now": self.checkout.clock(),
                 "error": error,
             },
             status_code=422 if error else 200,
@@ -195,12 +217,7 @@ class OrderPages:
         available = [
             (event, sale) for event, sale in sales.values()
             if sale.available_quantity > 0
-            and not _requires_other_interface(sale)
         ]
-        selected = sales.get(sale_id)
-        blocked = selected is not None and _requires_other_interface(
-            selected[1],
-        )
         return self.access.page(
             request, "orders/checkout.html",
             {
@@ -209,7 +226,6 @@ class OrderPages:
                 "quantity": quantity,
                 "network_label": network_label,
                 "error": error,
-                "policy_notice": POLICY_NOTICE if blocked else None,
             },
             status_code=422 if error else 200,
         )
@@ -222,12 +238,10 @@ class OrderPages:
         }
 
     def _checkout_sale(self, sale_id: str) -> tuple[Event, SaleSession]:
-        """Localize a venda e confira se seu fluxo já está disponível."""
+        """Localize a venda aberta correspondente ao pedido."""
         selection = self._open_sales().get(sale_id)
         if selection is None:
             raise HTTPException(404, "Venda indisponível.")
-        if _requires_other_interface(selection[1]):
-            raise HTTPException(409, POLICY_NOTICE)
         return selection
 
     def _buyer_id(self, request: Request) -> str:
@@ -272,8 +286,3 @@ class OrderPages:
         return RedirectResponse(
             request.url_for("receipt", order_id=order_id), status_code=303,
         )
-
-
-def _requires_other_interface(sale: SaleSession) -> bool:
-    """Identifique controles cujo fluxo ainda está em migração."""
-    return sale.holder_verification_required

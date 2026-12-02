@@ -4,6 +4,9 @@
 {% block content %}
     <h1 class="catalog-title mb-4">Pedido {{ order.request.id[:8] }}</h1>
     <section class="access-card rounded-3 p-4" aria-labelledby="event-title">
+        {% if error %}
+            <p class="alert alert-danger" role="alert">{{ error }}</p>
+        {% endif %}
         {% if order.status == "confirmed" %}
             <p class="alert alert-success" role="status">{{ order | order_status }}</p>
         {% elif order.status == "refused" %}
@@ -38,15 +41,12 @@
             <p>O estoque será conferido na decisão da análise.</p>
         {% elif order.status == "refused" %}
             <p>Nenhum ingresso foi emitido para este pedido.</p>
-        {% else %}
-            <p>Para concluir a verificação de titular, abra este pedido no Streamlit.</p>
+        {% elif order.status == "awaiting_verification" %}
+            {% include "verification/buyer.html" %}
         {% endif %}
-        {% if appeal or order.status == "in_review" or error %}
+        {% if appeal or order.status == "in_review" %}
             <section class="border-top pt-3 mb-4" aria-labelledby="appeal-heading">
                 <h3 id="appeal-heading" class="h5">Contestação</h3>
-                {% if error %}
-                    <p class="alert alert-danger" role="alert">{{ error }}</p>
-                {% endif %}
                 {% if appeal %}
                     <p class="text-body-secondary mb-1">Contestação enviada</p>
                     <p class="text-break mb-0">{{ appeal }}</p>

@@ -8,8 +8,10 @@ from pathlib import Path
 from uuid import uuid4
 
 from ..domain.admissions import Admission, TicketPresentation
+from ..domain.holder_documents import ADMINISTRATIVE_HOLDER_PREFIX
 from ..domain.models import (
     Account,
+    AdministrativeVerification,
     CatalogEntry,
     Event,
     Order,
@@ -22,6 +24,7 @@ from ..domain.models import (
     Ticket,
     TicketTransfer,
     TransferRequest,
+    VerificationMethod,
 )
 from ..domain.policies import (
     NETWORK_REVIEW_WINDOW,
@@ -35,6 +38,11 @@ from .admissions import (
     record_admission,
 )
 from .demo_data import insert_demo_data
+from .holder_verification import (
+    administrative_holder_code,
+    record_verification,
+    require_administrator,
+)
 from .migrations import migrate_database
 from .reservations import (
     change_stock,
@@ -324,9 +332,9 @@ class SQLiteTicketingRepository:
                     id, account_id, sale_id, quantity, unit_price_cents,
                     status, refusal_reason, created_at, network_label,
                     network_review_enabled, holder_verification_required,
-                    reservation_expires_at
+                    reservation_expires_at, verification_method
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     request.id,
@@ -344,6 +352,7 @@ class SQLiteTicketingRepository:
                         reservation_expires_at.isoformat()
                         if reservation_expires_at is not None else None
                     ),
+                    request.verification_method,
                 ),
             )
             if order.status is OrderStatus.CONFIRMED:
@@ -380,12 +389,23 @@ class SQLiteTicketingRepository:
         order_id: str,
         holder_code: str | None,
         resolved_at: datetime,
+        *,
+        administrator_id: str | None = None,
     ) -> Order:
         """Conclua a reserva e registre o resultado da verificação."""
         with closing(self._connect()) as connection, connection:
             connection.execute("BEGIN IMMEDIATE")
             expire_reservations(connection, resolved_at)
             order = _load_account_order(connection, account_id, order_id)
+            method = order.request.verification_method
+            if (method is VerificationMethod.ADMINISTRATIVE) != (
+                administrator_id is not None
+            ):
+                raise ValueError(
+                    "Use o procedimento de verificação do pedido."
+                )
+            if administrator_id is not None:
+                require_administrator(connection, administrator_id)
             if order.reservation_expires_at is None:
                 raise ValueError("Este pedido não passou por verificação.")
             if order.status is not OrderStatus.AWAITING_VERIFICATION:
@@ -393,7 +413,16 @@ class SQLiteTicketingRepository:
 
             request = order.request
             change_stock(connection, request.sale_id, request.quantity)
+            if administrator_id is not None:
+                holder_code = administrative_holder_code(
+                    connection, holder_code,
+                )
             verified = _bind_holder(connection, account_id, holder_code)
+            if administrator_id is not None:
+                record_verification(
+                    connection, order_id, administrator_id, verified,
+                    resolved_at,
+                )
             if not verified:
                 return _set_order_result(
                     connection, order_id, OrderStatus.REFUSED,
@@ -423,6 +452,37 @@ class SQLiteTicketingRepository:
             )
             _confirm_order(connection, request)
             return updated_order
+
+    def list_administrative_verifications(
+        self,
+    ) -> list[AdministrativeVerification]:
+        """Liste reservas documentais pendentes e resultados anteriores."""
+        with closing(self._connect()) as connection:
+            refresh_reservations(connection, self.clock())
+            rows = connection.execute(
+                """
+                SELECT orders.*, administrator_id, verified, decided_at
+                FROM orders
+                LEFT JOIN holder_verification_decisions
+                    ON holder_verification_decisions.order_id = orders.id
+                WHERE verification_method = 'administrative'
+                  AND reservation_expires_at IS NOT NULL
+                ORDER BY (status = 'awaiting_verification') DESC,
+                         created_at DESC, id
+                """,
+            ).fetchall()
+        return [
+            AdministrativeVerification(
+                order=_order_from_row(row),
+                administrator_id=row["administrator_id"],
+                verified=(
+                    bool(row["verified"]) if row["verified"] is not None
+                    else None
+                ),
+                decided_at=_parse_optional_timestamp(row["decided_at"]),
+            )
+            for row in rows
+        ]
 
     def list_review_orders(self) -> list[Order]:
         """Liste as revisões pendentes antes das revisões concluídas."""
@@ -707,6 +767,12 @@ def _check_sale_limits(
 ) -> RefusalReason | None:
     """Aplique as regras de cota e estoque."""
     holder_code = sale_row["holder_code"] if use_holder_quota else None
+    if (
+        holder_code is not None
+        and request.verification_method is VerificationMethod.ADMINISTRATIVE
+        and not holder_code.startswith(ADMINISTRATIVE_HOLDER_PREFIX)
+    ):
+        holder_code = None
     purchased_quantity = sale_row["purchased_quantity"]
     if holder_code is not None:
         purchased_quantity = connection.execute(
@@ -755,10 +821,16 @@ def _bind_holder(
     row = connection.execute(
         """
         UPDATE accounts SET holder_code = ?
-        WHERE id = ? AND (holder_code IS NULL OR holder_code = ?)
+        WHERE id = ? AND (
+            holder_code IS NULL OR holder_code = ?
+            OR (? AND holder_code GLOB 'titular-*')
+        )
         RETURNING id
         """,
-        (holder_code, account_id, holder_code),
+        (
+            holder_code, account_id, holder_code,
+            holder_code.startswith(ADMINISTRATIVE_HOLDER_PREFIX),
+        ),
     ).fetchone()
     return row is not None
 
@@ -900,6 +972,9 @@ def _order_from_row(order_row: sqlite3.Row) -> Order:
             sale_id=order_row["sale_id"],
             quantity=order_row["quantity"],
             network_label=order_row["network_label"],
+            verification_method=VerificationMethod(
+                order_row["verification_method"],
+            ),
         ),
         unit_price_cents=order_row["unit_price_cents"],
         status=OrderStatus(order_row["status"]),

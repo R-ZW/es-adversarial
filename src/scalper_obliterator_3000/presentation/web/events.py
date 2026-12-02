@@ -1,5 +1,6 @@
 """Cadastro de eventos e abertura de vendas na administração web."""
 
+from collections.abc import Callable
 from datetime import date, datetime, time
 
 from starlette.concurrency import run_in_threadpool
@@ -17,10 +18,14 @@ from .forms import form_text, positive_integer
 class EventPages:
     """Ligue os formulários de gestão aos casos de uso de eventos."""
 
-    def __init__(self, access: AccessPages, sales: SalesService) -> None:
+    def __init__(
+        self, access: AccessPages, sales: SalesService,
+        demo_clock: Callable[[], datetime] | None = None,
+    ) -> None:
         """Compartilhe o controle de acesso e o serviço de vendas."""
         self.access = access
         self.sales = sales
+        self.demo_clock = demo_clock
 
     def show(self, request: Request) -> Response:
         """Exiba o formulário e a lista de eventos à administração."""
@@ -76,17 +81,29 @@ class EventPages:
 
     async def set_network_review(self, request: Request) -> Response:
         """Altere a revisão por rede para os próximos pedidos da venda."""
+        return await self._set_policy(request, self.sales.set_network_review)
+
+    async def set_holder_verification(self, request: Request) -> Response:
+        """Altere a verificação de titular para os próximos pedidos."""
+        return await self._set_policy(
+            request, self.sales.set_holder_verification,
+        )
+
+    async def _set_policy(
+        self, request: Request, configure: Callable[[str, bool], None],
+    ) -> Response:
+        """Valide a alteração de uma política da venda."""
         await run_in_threadpool(
             self.access.require_role, request, AccessRole.ADMIN,
         )
         form = await self.access.verified_form(request)
         enabled = form_text(form, "enabled")
         if enabled not in ("on", "off"):
-            raise HTTPException(422, "Selecione o estado da revisão por rede.")
+            raise HTTPException(422, "Selecione o estado da política.")
         sale_id = request.path_params["sale_id"]
         try:
             await run_in_threadpool(
-                self.sales.set_network_review, sale_id, enabled == "on",
+                configure, sale_id, enabled == "on",
             )
         except ValueError as error:
             raise HTTPException(404, str(error)) from error
@@ -106,6 +123,7 @@ class EventPages:
                 "entries": self.sales.list_events(),
                 "manage_events": True,
                 "result": request.query_params.get("resultado"),
+                "demo_time": self.demo_clock() if self.demo_clock else None,
                 "fields": fields if fields is not None else {
                     "date": date.today().isoformat(), "time": "20:00",
                     "capacity": "100", "limit": "4",

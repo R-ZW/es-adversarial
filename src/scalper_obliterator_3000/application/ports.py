@@ -6,6 +6,7 @@ from typing import Protocol
 from ..domain.admissions import Admission, TicketPresentation
 from ..domain.models import (
     Account,
+    AdministrativeVerification,
     CatalogEntry,
     Event,
     Order,
@@ -84,8 +85,16 @@ class OrderRepository(Protocol):
         order_id: str,
         holder_code: str | None,
         resolved_at: datetime,
+        *,
+        administrator_id: str | None = None,
     ) -> Order:
         """Processe o resultado da verificação de titular."""
+        ...
+
+    def list_administrative_verifications(
+        self,
+    ) -> list[AdministrativeVerification]:
+        """Liste pedidos com reserva para conferência documental."""
         ...
 
     def list_review_orders(self) -> list[Order]:

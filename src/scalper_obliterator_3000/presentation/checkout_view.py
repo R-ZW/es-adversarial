@@ -8,7 +8,12 @@ import streamlit as st
 from ..application.checkout import CheckoutService
 from ..application.sales import SalesService
 from ..application.tickets import TicketService
-from ..domain.models import Order, OrderRequest, OrderStatus
+from ..domain.models import (
+    Order,
+    OrderRequest,
+    OrderStatus,
+    VerificationMethod,
+)
 from ..domain.networks import fictional_network_label
 from .formatting import format_order_status, format_reais
 
@@ -272,6 +277,9 @@ def _show_verification_form(
     if expires_at is not None:
         deadline = expires_at.astimezone().strftime("%d/%m/%Y %H:%M:%S")
         st.caption(f"Ingressos reservados até {deadline}.")
+    if request.verification_method is VerificationMethod.ADMINISTRATIVE:
+        st.info("Conclua a conferência deste pedido na administração web.")
+        return
     with st.form(f"verify_holder_{request.id}", enter_to_submit=False):
         code = st.text_input(
             "Código fictício do titular", placeholder="titular-ana",

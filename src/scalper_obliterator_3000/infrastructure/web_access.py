@@ -1,15 +1,52 @@
 """Persistência de credenciais, sessões e rascunhos web no SQLite."""
 
 from contextlib import closing
+from datetime import datetime, timedelta
 
 from ..application.access import SessionExpired
 from ..domain.access import AccessRole, WebIdentity, WebSession
 from ..domain.models import Account, OrderRequest
+from ..domain.policies import utc_now
+from .reservations import expire_reservations
 from .sqlite_repository import SQLiteTicketingRepository, insert_account
 
 
 class SQLiteWebRepository(SQLiteTicketingRepository):
     """Repositório com os dados usados nos fluxos da interface web."""
+
+    def initialize_demo_clock(self) -> None:
+        """Inicie o relógio da base de demonstração na primeira abertura."""
+        with closing(self._connect()) as connection, connection:
+            connection.execute(
+                """
+                INSERT INTO web_demo_clock (id, instant) VALUES (1, ?)
+                ON CONFLICT (id) DO NOTHING
+                """,
+                (utc_now().isoformat(),),
+            )
+
+    def demo_now(self) -> datetime:
+        """Leia o instante de demonstração compartilhado entre sessões."""
+        with closing(self._connect()) as connection:
+            instant = connection.execute(
+                "SELECT instant FROM web_demo_clock WHERE id = 1",
+            ).fetchone()
+        return datetime.fromisoformat(instant["instant"])
+
+    def advance_demo_clock(self, seconds: int) -> None:
+        """Avance o relógio e expire as reservas que chegaram ao prazo."""
+        with closing(self._connect()) as connection, connection:
+            connection.execute("BEGIN IMMEDIATE")
+            instant = connection.execute(
+                "SELECT instant FROM web_demo_clock WHERE id = 1",
+            ).fetchone()
+            now = datetime.fromisoformat(instant["instant"])
+            now += timedelta(seconds=seconds)
+            connection.execute(
+                "UPDATE web_demo_clock SET instant = ? WHERE id = 1",
+                (now.isoformat(),),
+            )
+            expire_reservations(connection, now)
 
     def add_order_draft(self, draft: OrderRequest) -> None:
         """Guarde o pedido revisado até a confirmação pelo comprador."""

@@ -111,6 +111,13 @@ class RefusalReason(StrEnum):
     RESERVATION_EXPIRED = "reservation_expired"
 
 
+class VerificationMethod(StrEnum):
+    """Forma de concluir uma verificação exigida no pedido."""
+
+    SYNTHETIC = "synthetic"
+    ADMINISTRATIVE = "administrative"
+
+
 @dataclass(frozen=True)
 class OrderRequest:
     """Solicitação de compra com identificador estável no reenvio."""
@@ -120,6 +127,7 @@ class OrderRequest:
     sale_id: str
     quantity: int
     network_label: str | None = None
+    verification_method: VerificationMethod = VerificationMethod.SYNTHETIC
 
     def __post_init__(self) -> None:
         """Valide a quantidade representável pelo banco."""
@@ -151,6 +159,16 @@ class Order:
     def total_cents(self) -> int:
         """Calcule o valor solicitado em centavos."""
         return self.unit_price_cents * self.request.quantity
+
+
+@dataclass(frozen=True)
+class AdministrativeVerification:
+    """Pedido sujeito à conferência documental e seu resultado."""
+
+    order: Order
+    administrator_id: str | None
+    verified: bool | None
+    decided_at: datetime | None
 
 
 @dataclass(frozen=True)

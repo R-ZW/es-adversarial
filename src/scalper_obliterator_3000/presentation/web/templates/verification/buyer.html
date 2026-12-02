@@ -1,0 +1,35 @@
+<section class="border-top pt-3 mb-4" aria-labelledby="verification-heading">
+    <h3 id="verification-heading" class="h5">Verificação de titular</h3>
+    <p class="mb-2">
+        Reserva até {{ order.reservation_expires_at.astimezone().strftime('%d/%m/%Y %H:%M:%S') }}.
+    </p>
+    {% if is_demo and order.request.verification_method == "synthetic" %}
+        <p class="mb-2">
+            Hora simulada · {{ verification_now.astimezone().strftime('%d/%m/%Y %H:%M:%S') }}
+        </p>
+        <form method="post" action="{{ url_for('verify_holder', order_id=order.request.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <label class="form-label" for="holder-code">Código fictício do titular</label>
+            <input class="form-control mb-3" id="holder-code" name="holder_code" type="text"
+                   autocomplete="off" maxlength="40" placeholder="titular-ana" required>
+            <div class="d-flex flex-wrap gap-2">
+                <button class="btn btn-demo" name="action" value="verify" type="submit">
+                    Concluir verificação
+                </button>
+                <button class="btn btn-outline-secondary" name="action" value="fail" type="submit" formnovalidate>
+                    Simular falha
+                </button>
+            </div>
+        </form>
+    {% elif order.request.verification_method == "administrative" %}
+        <p>
+            Apresente esta tela e um documento oficial com foto e CPF à administração
+            para concluir a conferência.
+        </p>
+    {% else %}
+        <p>Abra este pedido no Streamlit para concluir a verificação iniciada lá.</p>
+    {% endif %}
+    <a class="d-inline-block mt-2" href="{{ url_for('receipt', order_id=order.request.id) }}">
+        Atualizar situação
+    </a>
+</section>
