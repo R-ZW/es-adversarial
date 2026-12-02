@@ -5,9 +5,11 @@ from uuid import uuid4
 import streamlit as st
 
 from ..application.accounts import AccountService
+from ..application.admissions import AdmissionService
 from ..application.sales import SalesService
 from ..application.tickets import TicketService
 from ..domain.models import Ticket, TransferRequest
+from .admissions_view import show_ticket_presentation
 from .formatting import format_reais
 from .transfers_view import show_transfer_history, submit_transfer
 
@@ -16,6 +18,7 @@ def show_wallet(
     sales_service: SalesService,
     account_service: AccountService,
     ticket_service: TicketService,
+    admission_service: AdmissionService,
     account_id: str,
 ) -> None:
     """Exiba os ingressos cujo titular é o comprador ativo."""
@@ -40,6 +43,7 @@ def show_wallet(
         ticket.is_nominal
         and ticket.holder_verified
         and not ticket.already_transferred
+        and not ticket.is_admitted
         for ticket in tickets
     ):
         recipients = ticket_service.list_transfer_recipients(account_id)
@@ -58,6 +62,8 @@ def show_wallet(
                 f"Ingresso {ticket.unit_number}"
             )
             if ticket.is_nominal:
+                if ticket.holder_verified:
+                    show_ticket_presentation(admission_service, ticket)
                 _show_transfer_options(
                     ticket_service, ticket, recipient_labels,
                 )
@@ -74,6 +80,8 @@ def _show_transfer_options(
 ) -> None:
     """Exiba as opções de transferência para o ingresso."""
     st.caption("Ingresso nominal")
+    if ticket.is_admitted:
+        return
     if ticket.already_transferred:
         st.caption("Limite de uma transferência por ingresso atingido.")
         return

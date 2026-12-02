@@ -161,6 +161,7 @@ class Ticket:
     is_nominal: bool = False
     holder_verified: bool = False
     already_transferred: bool = False
+    is_admitted: bool = False
 
 
 @dataclass(frozen=True)

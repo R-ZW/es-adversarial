@@ -3,6 +3,7 @@
 from datetime import datetime
 from typing import Protocol
 
+from ..domain.admissions import Admission, TicketPresentation
 from ..domain.models import (
     Account,
     CatalogEntry,
@@ -147,4 +148,20 @@ class TicketRepository(Protocol):
 
     def list_transfers(self, account_id: str | None) -> list[TicketTransfer]:
         """Liste as transferências da conta ou da bilheteria."""
+        ...
+
+
+class AdmissionRepository(Protocol):
+    """Operações de apresentação do QR e confirmação de entrada."""
+
+    def get_ticket_presentation(
+        self, ticket_id: str, holder_account_id: str, now: datetime,
+    ) -> TicketPresentation:
+        """Consulte a apresentação do ingresso para a conta titular."""
+        ...
+
+    def admit_ticket(
+        self, code: str, presenter_account_id: str, now: datetime,
+    ) -> Admission:
+        """Valide o código e registre a entrada de forma atômica."""
         ...

@@ -25,10 +25,13 @@ def apply_ticket_transfer(
     ticket_row = connection.execute(
         """
         SELECT ticket_details.*, source.holder_code AS source_code,
-               destination.holder_code AS destination_code
+               destination.holder_code AS destination_code,
+               (ticket_admissions.ticket_id IS NOT NULL) AS is_admitted
         FROM ticket_details
         JOIN accounts AS source ON source.id = ticket_details.holder_account_id
         LEFT JOIN accounts AS destination ON destination.id = ?
+        LEFT JOIN ticket_admissions
+            ON ticket_admissions.ticket_id = ticket_details.id
         WHERE ticket_details.id = ?
         """,
         (request.destination_account_id, request.ticket_id),
@@ -40,6 +43,10 @@ def apply_ticket_transfer(
     if not ticket_row["is_nominal"]:
         raise ValueError(
             "A transferência oficial está desativada nesta venda."
+        )
+    if ticket_row["is_admitted"]:
+        raise ValueError(
+            "Um ingresso com entrada registrada não pode ser transferido."
         )
     if ticket_row["already_transferred"]:
         raise ValueError("Limite de uma transferência por ingresso atingido.")

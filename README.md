@@ -43,6 +43,14 @@ Após verificar o titular, o checkout recalcula a cota e aplica a revisão por r
 
 Com a verificação de titular ativa, **Ativar ingressos nominais** habilita a transferência oficial para a venda. Em **Meus ingressos**, o titular verificado pode escolher uma conta verificada de outro titular e transferir o ingresso uma vez pelo valor de face original, com pagamento simulado. O ingresso passa à carteira do destinatário e o pedido continua em nome de quem comprou. Em **Administração → Transferências**, consulte a origem, o destino, a data e o valor de cada repasse. Desativar a verificação de titular também desativa novos repasses da venda.
 
+Na carteira de um titular verificado, o QR nominal fica disponível de **30 minutos antes até 30 minutos depois** do início do evento e troca a cada **30 segundos**. Em **Administração → Validar entrada**, selecione a conta que apresenta o ingresso e cole o texto exibido sob o QR. O primeiro uso válido registra a entrada. Uma transferência muda o vínculo que valida o código e a entrada registrada encerra a possibilidade de repasse daquele ingresso.
+
+A carteira Streamlit simula o aplicativo pessoal do titular. A demonstração usa a seleção de conta fictícia como identidade e o código pode ser apresentado no mesmo navegador. Para percorrer os horários manualmente, inicie o modo de demonstração com o comando abaixo e use **Relógio de demonstração** na barra lateral. Esse modo guarda seus próprios eventos, contas e entradas em `tmp/ticketing-demo.sqlite3`. O relógio é compartilhado pelas abas dessa instância e pode ser posicionado pelo evento selecionado.
+
+```sh
+uv run python -m streamlit run src/app.py -- --demo-clock
+```
+
 O catálogo mostra preço, limite e disponibilidade. O SQLite grava os dados da bilheteria em `tmp/ticketing.sqlite3`. A bilheteria funciona sem chave do Groq.
 
 Para rodar a saudação dos agentes Agno, preencha `GROQ_API_KEY` no arquivo `.env` e use o comando abaixo. O repositório inclui um [modelo de configuração](.env.example).

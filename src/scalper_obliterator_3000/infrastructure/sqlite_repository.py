@@ -7,6 +7,7 @@ from datetime import datetime
 from pathlib import Path
 from uuid import uuid4
 
+from ..domain.admissions import Admission, TicketPresentation
 from ..domain.models import (
     Account,
     CatalogEntry,
@@ -27,6 +28,11 @@ from ..domain.policies import (
     VERIFICATION_RESERVATION_DURATION,
     evaluate_order,
     utc_now,
+)
+from .admissions import (
+    initialize_signing_key,
+    read_ticket_presentation,
+    record_admission,
 )
 from .migrations import migrate_database
 from .reservations import (
@@ -59,6 +65,7 @@ class SQLiteTicketingRepository:
             with connection:
                 _backfill_tickets(connection)
             migrate_database(connection)
+            initialize_signing_key(connection)
 
     def _connect(self) -> sqlite3.Connection:
         """Abra uma conexão com chaves estrangeiras habilitadas."""
@@ -539,8 +546,12 @@ class SQLiteTicketingRepository:
         with closing(self._connect()) as connection:
             ticket_rows = connection.execute(
                 """
-                SELECT * FROM ticket_details
-                WHERE holder_account_id = ?
+                SELECT ticket_details.*,
+                       (ticket_admissions.ticket_id IS NOT NULL) AS is_admitted
+                FROM ticket_details
+                LEFT JOIN ticket_admissions
+                    ON ticket_admissions.ticket_id = ticket_details.id
+                WHERE ticket_details.holder_account_id = ?
                 ORDER BY ordered_at DESC, order_id, unit_number
                 """,
                 (holder_account_id,),
@@ -554,7 +565,11 @@ class SQLiteTicketingRepository:
         with closing(self._connect()) as connection:
             rows = connection.execute(
                 """
-                SELECT * FROM ticket_details
+                SELECT ticket_details.*,
+                       (ticket_admissions.ticket_id IS NOT NULL) AS is_admitted
+                FROM ticket_details
+                LEFT JOIN ticket_admissions
+                    ON ticket_admissions.ticket_id = ticket_details.id
                 WHERE purchaser_id = ? AND order_id = ?
                 ORDER BY unit_number
                 """,
@@ -603,6 +618,25 @@ class SQLiteTicketingRepository:
             ).fetchall()
         return [transfer_from_row(row) for row in rows]
 
+    def get_ticket_presentation(
+        self, ticket_id: str, holder_account_id: str, now: datetime,
+    ) -> TicketPresentation:
+        """Consulte a apresentação com a titularidade do banco."""
+        with closing(self._connect()) as connection:
+            return read_ticket_presentation(
+                connection, ticket_id, holder_account_id, now,
+            )
+
+    def admit_ticket(
+        self, code: str, presenter_account_id: str, now: datetime,
+    ) -> Admission:
+        """Registre a entrada sob a mesma trava da titularidade."""
+        with closing(self._connect()) as connection, connection:
+            connection.execute("BEGIN IMMEDIATE")
+            return record_admission(
+                connection, code, presenter_account_id, now,
+            )
+
 
 def _ticket_from_row(row: sqlite3.Row) -> Ticket:
     """Converta a consulta em um ingresso com a titularidade atual."""
@@ -616,6 +650,7 @@ def _ticket_from_row(row: sqlite3.Row) -> Ticket:
         is_nominal=bool(row["is_nominal"]),
         holder_verified=bool(row["holder_verified"]),
         already_transferred=bool(row["already_transferred"]),
+        is_admitted=bool(row["is_admitted"]),
     )
 
 
