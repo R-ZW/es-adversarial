@@ -51,7 +51,42 @@ A carteira Streamlit simula o aplicativo pessoal do titular. A demonstração us
 uv run python -m streamlit run src/app.py -- --demo-clock
 ```
 
-O catálogo mostra preço, limite e disponibilidade. O SQLite grava os dados da bilheteria em `tmp/ticketing.sqlite3`. A bilheteria funciona sem chave do Groq.
+O catálogo mostra preço, limite e disponibilidade. No modo padrão, o SQLite grava os dados da bilheteria em `tmp/ticketing.sqlite3`. Os dois modos da bilheteria funcionam sem chave do Groq.
+
+### Dados de demonstração
+
+Inicie com `--demo-clock` e clique em **Dados de demonstração → Carregar exemplos** na barra lateral. Em uma base vazia, aparecem quatro contas fictícias e duas vendas abertas de **Festival de Rua**, uma para D2 e outra para D3. A primeira carga marca os eventos para as 19h do dia seguinte ao indicado no relógio de demonstração. Ambas as vendas começam com 16 ingressos a R$ 25,00 e limite de quatro por comprador. Na venda D3, a revisão por rede continua ativa e o checkout também exige verificação de titular. Reaplicar a carga preserva os dados já gravados, incluindo datas, políticas, estoque e pedidos. Para cadastrar seus próprios eventos e contas, use o modo padrão ou siga no modo de demonstração sem carregar os exemplos.
+
+#### Comparar D2 e D3
+
+Em cada venda, faça as três compras abaixo na ordem indicada. Em **Comprar ingressos**, informe a quantidade e a rede fictícia. Na venda D3, conclua a verificação de cada pedido com o código indicado. Use uma carga sem compras anteriores nessas vendas para reproduzir os números.
+
+| Conta | Ingressos | Rede fictícia | Código na verificação D3 | Papel na avaliação |
+| --- | ---: | --- | --- | --- |
+| Lia (`@demo-lia`) | 3 | `rede-lia` | `titular-demo-lia` | Intermediária A4 |
+| Noel (`@demo-noel`) | 3 | `rede-noel` | `titular-demo-noel` | Intermediário A4 |
+| Ana (`@demo-ana`) | 1 | `rede-praca` | `titular-demo-ana` | Compradora legítima de referência |
+
+Ao terminar, confira **Administração → Eventos**, **Fila de revisão** e os históricos em **Meus pedidos**. Os resultados esperados antes de novas compras são:
+
+| Venda | Pedidos confirmados | Pedidos em revisão | Verificações exigidas | Ingressos emitidos |
+| --- | ---: | ---: | ---: | ---: |
+| D2 | 3 | 0 | 0 | 7 |
+| D3 | 3 | 0 | 3 | 7 |
+
+Os papéis da tabela servem à avaliação. Nas duas vendas, Lia e Noel obtêm seis ingressos somados dentro das cotas individuais. Em D3, Ana também precisa concluir a verificação. Os resultados descrevem os pedidos desse lote fictício.
+
+#### Revisar uma compra em rede compartilhada
+
+Com o relógio no mesmo instante das compras anteriores, faça um pedido de um ingresso na venda D2 com **Bruno (`@demo-bruno`)** e a rede `rede-praca`. O pedido de Ana na mesma rede deve aparecer como tentativa relacionada. Em **Meus pedidos**, abra o pedido de Bruno e envie uma contestação. Em **Administração → Fila de revisão**, confira o sinal e a mensagem, preencha uma justificativa e aprove. O ingresso deve aparecer na carteira de Bruno. O relógio de demonstração fica parado entre ações até que você use um dos controles.
+
+#### Transferir e validar um ingresso
+
+Em **Administração → Eventos**, ative **Ingressos nominais** na venda D3. Em **Meus ingressos**, transfira um ingresso de Lia para Noel. Em **Administração → Transferências**, confira o evento, as contas de origem e destino, o horário e o valor de face. A finalidade do repasse permanece desconhecida para a plataforma.
+
+Selecione o evento D3 em **Relógio de demonstração** e clique em **Abrir janela do QR**. Abra a carteira de Noel, copie o texto sob o QR do ingresso recebido e use **Administração → Validar entrada** com a conta de Noel. Confira a entrada registrada e a recusa do segundo uso. Ao reabrir a bilheteria no mesmo modo, a carteira, a revisão e a transferência devem continuar disponíveis.
+
+### Agentes
 
 Para rodar a saudação dos agentes Agno, preencha `GROQ_API_KEY` no arquivo `.env` e use o comando abaixo. O repositório inclui um [modelo de configuração](.env.example).
 

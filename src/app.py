@@ -57,6 +57,7 @@ def main() -> None:
     ticket_service = TicketService(repository, clock)
     admission_service = AdmissionService(repository, clock)
     if demo_clock is not None:
+        show_demo_data(repository)
         show_demo_clock(demo_clock, sales_service)
 
     selected_role = st.sidebar.radio(
@@ -117,6 +118,22 @@ def main() -> None:
         )
     else:
         show_catalog(sales_service)
+
+
+def show_demo_data(repository: SQLiteTicketingRepository) -> None:
+    """Permita carregar os exemplos somente no banco de demonstração."""
+    with st.sidebar.expander("Dados de demonstração"):
+        st.caption("Adiciona dois eventos com venda aberta e quatro contas.")
+        if st.button("Carregar exemplos"):
+            try:
+                created = repository.load_demo_data()
+            except ValueError as error:
+                st.error(str(error))
+            else:
+                if created:
+                    st.success("Dados de demonstração carregados.")
+                else:
+                    st.info("Os dados de demonstração já estão disponíveis.")
 
 
 if __name__ == "__main__":

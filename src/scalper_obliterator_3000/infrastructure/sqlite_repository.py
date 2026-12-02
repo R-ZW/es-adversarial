@@ -34,6 +34,7 @@ from .admissions import (
     read_ticket_presentation,
     record_admission,
 )
+from .demo_data import insert_demo_data
 from .migrations import migrate_database
 from .reservations import (
     change_stock,
@@ -66,6 +67,12 @@ class SQLiteTicketingRepository:
                 _backfill_tickets(connection)
             migrate_database(connection)
             initialize_signing_key(connection)
+
+    def load_demo_data(self) -> bool:
+        """Carregue os dados fictícios em uma única transação."""
+        with closing(self._connect()) as connection, connection:
+            connection.execute("BEGIN IMMEDIATE")
+            return insert_demo_data(connection, self.clock())
 
     def _connect(self) -> sqlite3.Connection:
         """Abra uma conexão com chaves estrangeiras habilitadas."""
