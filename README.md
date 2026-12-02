@@ -175,6 +175,45 @@ Para rodar a saudação dos agentes Agno, preencha `GROQ_API_KEY` no arquivo `.e
 uv run python src/main.py
 ```
 
+#### Inspecionar sessões e observações
+
+Uma sessão de experimento cria um banco SQLite próprio a partir do cadastro de um evento. Os dois cenários geram as mesmas quantidades e orçamentos para a mesma semente. **Demanda concentrada** identifica entradas sintéticas de avaliação A1–A4. **Rede compartilhada** coloca dois compradores legítimos na mesma rede fictícia. Os rótulos da avaliação ficam na ficha da sessão.
+
+O comprador recebe as regras públicas da venda, seu orçamento e seus pedidos. O defensor recebe saldos, tentativas e sinais de revisão. Os dois papéis têm identificadores de sessão distintos. Para inspecionar a configuração localmente sem chave Groq, execute na raiz do repositório, em PowerShell.
+
+```powershell
+@'
+import sys
+from dataclasses import asdict
+from pathlib import Path
+
+sys.path.insert(0, "src")
+from agents.observations import observe_buyer, observe_defender
+from agents.scenarios import ExperimentConfig, Scenario
+from agents.sessions import create_session, load_session
+from scalper_obliterator_3000.application.sales import SalesService
+from scalper_obliterator_3000.infrastructure.sqlite_repository import (
+    SQLiteTicketingRepository,
+)
+
+root = Path("tmp/etapa-10")
+catalog = SQLiteTicketingRepository(root / "catalogo-exemplo.sqlite3")
+catalog.initialize()
+catalog.load_demo_data()
+sales = SalesService(catalog)
+source = sales.list_events()[0]
+for scenario in Scenario:
+    session = create_session(source.event, ExperimentConfig(scenario, 42), root)
+    session = load_session(root, session.id)
+    print(scenario, session.sale_id, session.repository.database_path)
+    print(asdict(observe_buyer(session)))
+    print(asdict(observe_defender(session)))
+print("Venda de referencia", sales.list_events()[0].sale)
+'@ | uv run python -
+```
+
+Confira dois caminhos SQLite e dois IDs de venda diferentes, saldo inicial de 16 e histórico vazio em cada execução. A venda de referência deve continuar com seu próprio ID e saldo. A ficha `session.json`, ao lado de cada banco da execução, contém a semente e os rótulos para inspeção pelo avaliador.
+
 ## Sumário
 
 ### 1. [📋 Descrição do sistema adversarial](#descricao-do-sistema)
