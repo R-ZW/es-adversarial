@@ -7,6 +7,7 @@ import streamlit as st
 
 from ..application.checkout import CheckoutService
 from ..application.sales import SalesService
+from ..application.tickets import TicketService
 from ..domain.models import Order, OrderRequest, OrderStatus, RefusalReason
 from .formatting import format_reais
 
@@ -97,7 +98,7 @@ def _show_order_confirmation(
             st.success(status_label)
         else:
             st.error(status_label)
-        st.text(f"Pedido · {receipt.request.id[:8]}")
+        st.text(f"Pedido · {_format_order_code(receipt.request.id)}")
 
     submit_column, reset_column = st.columns(2)
     if submit_column.button(
@@ -122,6 +123,7 @@ def _show_order_confirmation(
 def show_order_history(
     sales_service: SalesService,
     checkout_service: CheckoutService,
+    ticket_service: TicketService,
     account_id: str,
 ) -> None:
     """Mostre os pedidos e seus desfechos para a conta ativa."""
@@ -139,7 +141,7 @@ def show_order_history(
     st.dataframe(
         [
             {
-                "Pedido": order.request.id[:8],
+                "Pedido": _format_order_code(order.request.id),
                 "Evento": event_names_by_sale[order.request.sale_id],
                 "Data": order.created_at.astimezone().strftime(
                     "%d/%m/%Y %H:%M:%S"
@@ -152,6 +154,50 @@ def show_order_history(
         ],
         hide_index=True,
     )
+    orders_by_id = {order.request.id: order for order in orders}
+    selected_order_id = st.selectbox(
+        "Ver detalhes de um pedido",
+        options=list(orders_by_id),
+        index=None,
+        placeholder="Selecione o código do pedido",
+        format_func=_format_order_code,
+    )
+    if selected_order_id is not None:
+        selected_order = orders_by_id[selected_order_id]
+        _show_order_details(
+            selected_order,
+            event_names_by_sale[selected_order.request.sale_id],
+            ticket_service,
+        )
+
+
+def _format_order_code(order_id: str) -> str:
+    """Mostre o prefixo do código usado na confirmação."""
+    return order_id[:8]
+
+
+def _show_order_details(
+    order: Order,
+    event_name: str,
+    ticket_service: TicketService,
+) -> None:
+    """Exiba o desfecho e os ingressos da conta para o pedido."""
+    st.subheader(f"Pedido {_format_order_code(order.request.id)}")
+    st.text(event_name)
+    st.write(f"Quantidade solicitada · {order.request.quantity}")
+    st.write(f"Total solicitado · {format_reais(order.total_cents)}")
+
+    if order.status is OrderStatus.REFUSED:
+        st.error(_format_order_status(order))
+        st.caption("Nenhum ingresso foi emitido para este pedido.")
+        return
+
+    st.success(_format_order_status(order))
+    st.subheader("Ingressos deste pedido")
+    tickets = ticket_service.list_tickets(order.request.account_id)
+    for ticket in tickets:
+        if ticket.order_id == order.request.id:
+            st.text(f"Ingresso {ticket.unit_number} · {ticket.id}")
 
 
 def _format_order_status(order: Order) -> str:

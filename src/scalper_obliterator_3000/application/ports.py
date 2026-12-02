@@ -1,4 +1,4 @@
-"""Contratos de persistência de contas, catálogo, vendas e pedidos."""
+"""Contratos de persistência da bilheteria."""
 
 from datetime import datetime
 from typing import Protocol
@@ -10,6 +10,7 @@ from ..domain.models import (
     Order,
     OrderRequest,
     SaleSession,
+    Ticket,
 )
 
 
@@ -54,4 +55,12 @@ class OrderRepository(Protocol):
 
     def list_orders(self, account_id: str) -> list[Order]:
         """Retorne os pedidos pertencentes à conta consultada."""
+        ...
+
+
+class TicketRepository(Protocol):
+    """Consultas à carteira de ingressos."""
+
+    def list_tickets(self, holder_account_id: str) -> list[Ticket]:
+        """Retorne os ingressos do titular consultado."""
         ...

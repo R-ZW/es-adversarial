@@ -7,6 +7,7 @@ import streamlit as st
 from scalper_obliterator_3000.application.accounts import AccountService
 from scalper_obliterator_3000.application.checkout import CheckoutService
 from scalper_obliterator_3000.application.sales import SalesService
+from scalper_obliterator_3000.application.tickets import TicketService
 from scalper_obliterator_3000.infrastructure.sqlite_repository import (
     SQLiteTicketingRepository,
 )
@@ -19,6 +20,7 @@ from scalper_obliterator_3000.presentation.events_view import (
     show_catalog,
     show_event_management,
 )
+from scalper_obliterator_3000.presentation.wallet_view import show_wallet
 
 
 def main() -> None:
@@ -56,13 +58,20 @@ def main() -> None:
     )
     buyer_area = st.sidebar.radio(
         "Área do comprador",
-        ("Catálogo", "Comprar ingressos", "Meus pedidos"),
+        ("Catálogo", "Comprar ingressos", "Meus pedidos", "Meus ingressos"),
     )
     checkout_service = CheckoutService(repository)
     if buyer_area == "Comprar ingressos":
         show_checkout(sales_service, checkout_service, buyer.id)
     elif buyer_area == "Meus pedidos":
-        show_order_history(sales_service, checkout_service, buyer.id)
+        show_order_history(
+            sales_service,
+            checkout_service,
+            TicketService(repository),
+            buyer.id,
+        )
+    elif buyer_area == "Meus ingressos":
+        show_wallet(sales_service, TicketService(repository), buyer.id)
     else:
         show_catalog(sales_service)
 

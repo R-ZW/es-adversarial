@@ -44,3 +44,13 @@ CREATE TABLE IF NOT EXISTS orders (
 
 CREATE INDEX IF NOT EXISTS orders_by_account_and_sale
     ON orders (account_id, sale_id, status);
+
+CREATE TABLE IF NOT EXISTS tickets (
+    id TEXT PRIMARY KEY NOT NULL,
+    order_id TEXT NOT NULL REFERENCES orders (id),
+    holder_account_id TEXT NOT NULL REFERENCES accounts (id),
+    unit_number INTEGER NOT NULL CHECK (unit_number > 0),
+    UNIQUE (order_id, unit_number)
+);
+
+CREATE INDEX IF NOT EXISTS tickets_by_holder ON tickets (holder_account_id);

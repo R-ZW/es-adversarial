@@ -4,6 +4,7 @@ import sqlite3
 from contextlib import closing
 from datetime import datetime
 from pathlib import Path
+from uuid import uuid4
 
 from ..domain.models import (
     Account,
@@ -14,6 +15,7 @@ from ..domain.models import (
     OrderStatus,
     RefusalReason,
     SaleSession,
+    Ticket,
 )
 from ..domain.policies import evaluate_order
 
@@ -30,8 +32,9 @@ class SQLiteTicketingRepository:
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
         schema_path = Path(__file__).with_name("schema.sql")
         schema = schema_path.read_text(encoding="utf-8")
-        with closing(self._connect()) as connection:
+        with closing(self._connect()) as connection, connection:
             connection.executescript(schema)
+            _backfill_tickets(connection)
 
     def _connect(self) -> sqlite3.Connection:
         """Abra uma conexão com chaves estrangeiras habilitadas."""
@@ -234,6 +237,8 @@ class SQLiteTicketingRepository:
                     order.created_at.isoformat(),
                 ),
             )
+            if order.status is OrderStatus.CONFIRMED:
+                _issue_tickets(connection, request)
             return order
 
     def list_orders(self, account_id: str) -> list[Order]:
@@ -248,6 +253,61 @@ class SQLiteTicketingRepository:
                 (account_id,),
             ).fetchall()
         return [_order_from_row(order_row) for order_row in order_rows]
+
+    def list_tickets(self, holder_account_id: str) -> list[Ticket]:
+        """Consulte os ingressos pelo titular atual."""
+        with closing(self._connect()) as connection:
+            ticket_rows = connection.execute(
+                """
+                SELECT tickets.id, tickets.order_id, tickets.holder_account_id,
+                       tickets.unit_number, sale_sessions.event_id
+                FROM tickets
+                JOIN orders ON orders.id = tickets.order_id
+                JOIN sale_sessions ON sale_sessions.id = orders.sale_id
+                WHERE tickets.holder_account_id = ?
+                ORDER BY orders.created_at DESC, orders.id, tickets.unit_number
+                """,
+                (holder_account_id,),
+            ).fetchall()
+        return [Ticket(**dict(ticket_row)) for ticket_row in ticket_rows]
+
+
+def _backfill_tickets(connection: sqlite3.Connection) -> None:
+    """Emita ingressos dos pedidos confirmados antes desta etapa."""
+    if connection.execute("PRAGMA user_version").fetchone()[0] >= 1:
+        return
+
+    connection.execute("BEGIN IMMEDIATE")
+    if connection.execute("PRAGMA user_version").fetchone()[0] >= 1:
+        return
+
+    requests = connection.execute(
+        """
+        SELECT id, account_id, sale_id, quantity
+        FROM orders
+        WHERE status = 'confirmed'
+        """
+    ).fetchall()
+    for request_row in requests:
+        _issue_tickets(connection, OrderRequest(**dict(request_row)))
+    connection.execute("PRAGMA user_version = 1")
+
+
+def _issue_tickets(
+    connection: sqlite3.Connection,
+    request: OrderRequest,
+) -> None:
+    """Grave um ingresso por unidade na transação do pedido."""
+    connection.executemany(
+        """
+        INSERT INTO tickets (id, order_id, holder_account_id, unit_number)
+        VALUES (?, ?, ?, ?)
+        """,
+        (
+            (uuid4().hex, request.id, request.account_id, unit_number)
+            for unit_number in range(1, request.quantity + 1)
+        ),
+    )
 
 
 def _order_from_row(order_row: sqlite3.Row) -> Order:

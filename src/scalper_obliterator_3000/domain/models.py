@@ -1,4 +1,4 @@
-"""Modelos de contas, eventos, vendas e pedidos."""
+"""Modelos de contas, eventos, vendas, pedidos e ingressos."""
 
 import re
 from dataclasses import dataclass
@@ -114,3 +114,14 @@ class Order:
     def total_cents(self) -> int:
         """Calcule o valor solicitado em centavos."""
         return self.unit_price_cents * self.request.quantity
+
+
+@dataclass(frozen=True)
+class Ticket:
+    """Ingresso emitido para uma unidade de um pedido confirmado."""
+
+    id: str
+    order_id: str
+    event_id: str
+    holder_account_id: str
+    unit_number: int
