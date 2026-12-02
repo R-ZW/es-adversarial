@@ -74,6 +74,21 @@
                                     {{ 'Desativar verificação de titular' if sale.holder_verification_required else 'Ativar verificação de titular' }}
                                 </button>
                             </form>
+                            <form class="mt-3" method="post"
+                                  action="{{ url_for('require_nominal_tickets', sale_id=sale.id) }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                <p class="mb-2">
+                                    Ingressos nominais · {{ 'Ativados' if sale.nominal_tickets_enabled else 'Desativados' }}
+                                </p>
+                                <button class="btn btn-outline-secondary" type="submit" name="enabled"
+                                        value="{{ 'off' if sale.nominal_tickets_enabled else 'on' }}"
+                                        {% if not sale.holder_verification_required %}disabled aria-describedby="nominal-{{ sale.id }}"{% endif %}>
+                                    {{ 'Desativar ingressos nominais' if sale.nominal_tickets_enabled else 'Ativar ingressos nominais' }}
+                                </button>
+                                {% if not sale.holder_verification_required %}
+                                    <p class="form-text mb-0" id="nominal-{{ sale.id }}">Ative a verificação de titular para habilitar repasses.</p>
+                                {% endif %}
+                            </form>
                         {% elif identity and identity.role == 'buyer' and sale and sale.available_quantity %}
                             <div class="mt-4">
                                 <a class="btn btn-demo"

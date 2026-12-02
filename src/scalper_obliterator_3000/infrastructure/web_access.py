@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 
 from ..application.access import SessionExpired
 from ..domain.access import AccessRole, WebIdentity, WebSession
-from ..domain.models import Account, OrderRequest
+from ..domain.models import Account, OrderRequest, TransferRequest
 from ..domain.policies import utc_now
 from .reservations import expire_reservations
 from .sqlite_repository import SQLiteTicketingRepository, insert_account
@@ -78,6 +78,36 @@ class SQLiteWebRepository(SQLiteTicketingRepository):
                 (draft_id, account_id),
             ).fetchone()
         return OrderRequest(**dict(row)) if row is not None else None
+
+    def add_transfer_draft(self, draft: TransferRequest) -> None:
+        """Guarde o destino que o titular vai revisar antes do repasse."""
+        with closing(self._connect()) as connection, connection:
+            connection.execute(
+                """
+                INSERT INTO web_transfer_drafts (
+                    id, ticket_id, source_account_id, destination_account_id
+                ) VALUES (?, ?, ?, ?)
+                """,
+                (
+                    draft.id, draft.ticket_id, draft.source_account_id,
+                    draft.destination_account_id,
+                ),
+            )
+
+    def find_transfer_draft(
+        self, account_id: str, draft_id: str,
+    ) -> TransferRequest | None:
+        """Recupere a solicitação de repasse da conta de origem."""
+        with closing(self._connect()) as connection:
+            row = connection.execute(
+                """
+                SELECT id, ticket_id, source_account_id, destination_account_id
+                FROM web_transfer_drafts
+                WHERE id = ? AND source_account_id = ?
+                """,
+                (draft_id, account_id),
+            ).fetchone()
+        return TransferRequest(**dict(row)) if row is not None else None
 
     def create_credentials(
         self, account: Account, role: AccessRole, password_hash: str,

@@ -3,13 +3,20 @@
 import sqlite3
 from datetime import datetime
 
-from ..domain.models import TicketTransfer, TransferRequest
+from ..domain.holder_documents import ADMINISTRATIVE_HOLDER_PREFIX
+from ..domain.models import (
+    TicketTransfer,
+    TransferRequest,
+    VerificationMethod,
+)
 
 
 def apply_ticket_transfer(
     connection: sqlite3.Connection,
     request: TransferRequest,
     transferred_at: datetime,
+    *,
+    require_document: bool = False,
 ) -> TicketTransfer:
     """Mude o titular atual e registre a operação na mesma transação."""
     previous = connection.execute(
@@ -24,10 +31,12 @@ def apply_ticket_transfer(
 
     ticket_row = connection.execute(
         """
-        SELECT ticket_details.*, source.holder_code AS source_code,
+        SELECT ticket_details.*, orders.verification_method,
+               source.holder_code AS source_code,
                destination.holder_code AS destination_code,
                (ticket_admissions.ticket_id IS NOT NULL) AS is_admitted
         FROM ticket_details
+        JOIN orders ON orders.id = ticket_details.order_id
         JOIN accounts AS source ON source.id = ticket_details.holder_account_id
         LEFT JOIN accounts AS destination ON destination.id = ?
         LEFT JOIN ticket_admissions
@@ -50,13 +59,23 @@ def apply_ticket_transfer(
         )
     if ticket_row["already_transferred"]:
         raise ValueError("Limite de uma transferência por ingresso atingido.")
-    if ticket_row["source_code"] is None:
+    source_code = ticket_row["source_code"]
+    destination_code = ticket_row["destination_code"]
+    if source_code is None:
         raise ValueError("O titular atual precisa ter um vínculo verificado.")
-    if (
-        ticket_row["destination_code"] is None
-        or ticket_row["destination_code"] == ticket_row["source_code"]
-    ):
+    if destination_code is None or destination_code == source_code:
         raise ValueError("Selecione uma conta verificada de outro titular.")
+    source_has_document = source_code.startswith(ADMINISTRATIVE_HOLDER_PREFIX)
+    is_administrative = (
+        ticket_row["verification_method"] == VerificationMethod.ADMINISTRATIVE
+    )
+    if (require_document or is_administrative or source_has_document) and not (
+        source_has_document
+        and destination_code.startswith(ADMINISTRATIVE_HOLDER_PREFIX)
+    ):
+        raise ValueError(
+            "O repasse exige dois titulares com documento conferido."
+        )
 
     connection.execute(
         "UPDATE tickets SET holder_account_id = ? WHERE id = ?",

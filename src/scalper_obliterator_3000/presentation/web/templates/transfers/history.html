@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Transferências{% endblock %}
+
+{% block content %}
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <h1 class="catalog-title mb-0">Histórico de transferências</h1>
+        <a href="{{ url_for('administration') }}">Voltar à Administração</a>
+    </div>
+    {% if transfers %}
+        <ul class="row row-cols-1 row-cols-md-2 g-3 g-lg-4 list-unstyled" aria-label="Transferências registradas">
+            {% for transfer in transfers %}
+                {% set source = accounts[transfer.request.source_account_id] %}
+                {% set destination = accounts[transfer.request.destination_account_id] %}
+                <li class="col">
+                    <article class="event-card rounded-3 p-4 h-100">
+                        <h2 class="h4 event-title">{{ events[transfer.event_id].name }}</h2>
+                        <p class="event-time">
+                            {{ transfer.transferred_at.astimezone().strftime('%d/%m/%Y %H:%M:%S') }}
+                        </p>
+                        <dl class="event-details mb-0">
+                            <dt>Ingresso</dt>
+                            <dd><code class="text-break">{{ transfer.request.ticket_id }}</code></dd>
+                            <dt>Origem</dt>
+                            <dd class="text-break">{{ source.display_name }} (@{{ source.username }})</dd>
+                            <dt>Destino</dt>
+                            <dd class="text-break">{{ destination.display_name }} (@{{ destination.username }})</dd>
+                            <dt>Valor de face</dt>
+                            <dd>{{ transfer.face_value_cents | reais }}</dd>
+                        </dl>
+                    </article>
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p class="empty-catalog rounded-3 p-4">Nenhuma transferência registrada.</p>
+    {% endif %}
+{% endblock %}

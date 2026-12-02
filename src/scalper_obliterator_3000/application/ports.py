@@ -144,13 +144,14 @@ class TicketRepository(Protocol):
         ...
 
     def list_transfer_recipients(
-        self, source_account_id: str,
+        self, source_account_id: str, *, require_document: bool = False,
     ) -> list[Account]:
         """Liste contas verificadas de outros titulares."""
         ...
 
     def transfer_ticket(
         self, request: TransferRequest, transferred_at: datetime,
+        *, require_document: bool = False,
     ) -> TicketTransfer:
         """Registre ou recupere a transferência do ingresso."""
         ...

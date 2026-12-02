@@ -14,6 +14,7 @@ def migrate_database(connection: sqlite3.Connection) -> None:
     _apply_migration(connection, 7, "007_checkout_drafts.sql")
     _apply_migration(connection, 8, "008_checkout_network.sql")
     _apply_migration(connection, 9, "009_holder_verification_web.sql")
+    _apply_migration(connection, 10, "010_transfer_drafts.sql")
 
 
 def _apply_migration(

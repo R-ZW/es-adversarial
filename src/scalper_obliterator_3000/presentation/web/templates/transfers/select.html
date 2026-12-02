@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Transferir ingresso{% endblock %}
+
+{% block content %}
+    <h1 class="catalog-title mb-4">Transferir ingresso</h1>
+    <section class="access-card rounded-3 p-4" aria-labelledby="event-title">
+        <h2 id="event-title" class="h4 event-title mb-3">{{ event.name }}</h2>
+        <dl class="event-details mb-4">
+            <dt>Ingresso</dt>
+            <dd>{{ ticket.unit_number }}</dd>
+            <dt>Valor de face</dt>
+            <dd>{{ ticket.face_value_cents | reais }}</dd>
+        </dl>
+        {% if recipients %}
+            <form method="post" action="{{ url_for('select_recipient', ticket_id=ticket.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <label class="form-label" for="destination">Destinatário</label>
+                <select class="form-select mb-3" id="destination" name="destination_id" required>
+                    <option value="" selected disabled>Selecione uma conta</option>
+                    {% for recipient in recipients.values() %}
+                        <option value="{{ recipient.id }}">{{ recipient.display_name }} (@{{ recipient.username }})</option>
+                    {% endfor %}
+                </select>
+                <div class="d-flex flex-wrap align-items-center gap-3">
+                    <button class="btn btn-demo" type="submit">Revisar transferência</button>
+                    <a href="{{ url_for('wallet') }}">Voltar à carteira</a>
+                </div>
+            </form>
+        {% else %}
+            <p>Nenhuma conta elegível para receber o ingresso.</p>
+            {% if not is_demo %}
+                <p>O repasse exige dois titulares distintos com documento conferido.</p>
+            {% endif %}
+            <a href="{{ url_for('wallet') }}">Voltar à carteira</a>
+        {% endif %}
+    </section>
+{% endblock %}

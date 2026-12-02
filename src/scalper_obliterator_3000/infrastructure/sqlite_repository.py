@@ -640,7 +640,7 @@ class SQLiteTicketingRepository:
         return [_ticket_from_row(row) for row in rows]
 
     def list_transfer_recipients(
-        self, source_account_id: str,
+        self, source_account_id: str, *, require_document: bool = False,
     ) -> list[Account]:
         """Busque contas verificadas de outros titulares."""
         with closing(self._connect()) as connection:
@@ -651,20 +651,34 @@ class SQLiteTicketingRepository:
                 FROM accounts AS source
                 JOIN accounts AS destination
                     ON destination.holder_code <> source.holder_code
-                WHERE source.id = ?
+                WHERE source.id = :account_id
+                  AND (
+                      (NOT :require_document AND
+                       source.holder_code NOT GLOB :document_pattern)
+                      OR (source.holder_code GLOB :document_pattern AND
+                          destination.holder_code GLOB :document_pattern)
+                  )
                 ORDER BY destination.username
                 """,
-                (source_account_id,),
+                {
+                    "account_id": source_account_id,
+                    "require_document": require_document,
+                    "document_pattern": f"{ADMINISTRATIVE_HOLDER_PREFIX}*",
+                },
             ).fetchall()
         return [Account(**dict(row)) for row in rows]
 
     def transfer_ticket(
         self, request: TransferRequest, transferred_at: datetime,
+        *, require_document: bool = False,
     ) -> TicketTransfer:
         """Aplique a troca de titular com trava de escrita."""
         with closing(self._connect()) as connection, connection:
             connection.execute("BEGIN IMMEDIATE")
-            return apply_ticket_transfer(connection, request, transferred_at)
+            return apply_ticket_transfer(
+                connection, request, transferred_at,
+                require_document=require_document,
+            )
 
     def list_transfers(self, account_id: str | None) -> list[TicketTransfer]:
         """Consulte o registro das transferências concluídas."""

@@ -29,6 +29,7 @@ from .events import EventPages
 from .forms import form_text
 from .orders import OrderPages
 from .reviews import ReviewPages
+from .transfers import TransferPages
 from .verifications import VerificationPages
 
 
@@ -61,6 +62,7 @@ def create_app(mode: WebMode, data_directory: Path) -> Starlette:
     templates.env.filters["order_status"] = format_order_status
     accounts = AccountService(repository)
     checkout = CheckoutService(repository, repository.clock)
+    tickets = TicketService(repository, repository.clock)
     access = AccessPages(
         AccessService(repository), accounts, templates, is_demo,
     )
@@ -69,11 +71,14 @@ def create_app(mode: WebMode, data_directory: Path) -> Starlette:
     )
     order_pages = OrderPages(
         access, sales_service, checkout,
-        TicketService(repository), repository,
+        tickets, repository,
     )
     review_pages = ReviewPages(access, sales_service, accounts, checkout)
     verification_pages = VerificationPages(
         access, accounts, checkout, sales_service,
+    )
+    transfer_pages = TransferPages(
+        access, accounts, sales_service, tickets, repository,
     )
 
     @asynccontextmanager
@@ -145,6 +150,22 @@ def create_app(mode: WebMode, data_directory: Path) -> Starlette:
             methods=["POST"], name="appeal",
         ),
         Route("/ingressos", order_pages.wallet, name="wallet"),
+        Route(
+            "/ingressos/{ticket_id}/transferir", transfer_pages.select,
+            name="select_recipient",
+        ),
+        Route(
+            "/ingressos/{ticket_id}/transferir", transfer_pages.prepare,
+            methods=["POST"],
+        ),
+        Route(
+            "/transferencias/{transfer_id}", transfer_pages.summary,
+            name="transfer_summary",
+        ),
+        Route(
+            "/transferencias/{transfer_id}", transfer_pages.confirm,
+            methods=["POST"],
+        ),
         Route("/administracao", event_pages.show, name="administration"),
         Route("/administracao", event_pages.create, methods=["POST"]),
         Route(
@@ -160,6 +181,15 @@ def create_app(mode: WebMode, data_directory: Path) -> Starlette:
             "/administracao/vendas/{sale_id}/titular",
             event_pages.set_holder_verification, methods=["POST"],
             name="require_holder_verification",
+        ),
+        Route(
+            "/administracao/vendas/{sale_id}/nominais",
+            event_pages.set_nominal_tickets, methods=["POST"],
+            name="require_nominal_tickets",
+        ),
+        Route(
+            "/administracao/transferencias", transfer_pages.history,
+            name="transfer_history",
         ),
         Route(
             "/administracao/revisoes", review_pages.queue, name="reviews",

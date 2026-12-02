@@ -31,14 +31,20 @@ class TicketService:
         return self.repository.list_order_tickets(account_id, order_id)
 
     def list_transfer_recipients(
-        self, source_account_id: str,
+        self, source_account_id: str, *, require_document: bool = False,
     ) -> list[Account]:
         """Liste quem pode receber ingressos desta conta."""
-        return self.repository.list_transfer_recipients(source_account_id)
+        return self.repository.list_transfer_recipients(
+            source_account_id, require_document=require_document,
+        )
 
-    def transfer_ticket(self, request: TransferRequest) -> TicketTransfer:
+    def transfer_ticket(
+        self, request: TransferRequest, *, require_document: bool = False,
+    ) -> TicketTransfer:
         """Conclua uma transferência pelo valor de face simulado."""
-        return self.repository.transfer_ticket(request, self.clock())
+        return self.repository.transfer_ticket(
+            request, self.clock(), require_document=require_document,
+        )
 
     def list_transfers(
         self, account_id: str | None = None,

@@ -6,6 +6,7 @@
         <h1 class="catalog-title mb-0">Administração</h1>
         <div class="d-flex flex-wrap gap-2">
             <a class="btn btn-outline-secondary" href="{{ url_for('reviews') }}">Fila de revisão</a>
+            <a class="btn btn-outline-secondary" href="{{ url_for('transfer_history') }}">Transferências</a>
             {% if not is_demo %}
                 <a class="btn btn-outline-secondary" href="{{ url_for('verifications') }}">
                     Verificações de titular

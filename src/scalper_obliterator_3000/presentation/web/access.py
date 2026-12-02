@@ -100,6 +100,13 @@ class AccessPages:
             raise HTTPException(403, "Seu perfil não tem acesso a esta área.")
         return session.identity
 
+    def require_buyer(self, request: Request) -> str:
+        """Obtenha o identificador do comprador a partir da sessão."""
+        identity = self.require_role(request, AccessRole.BUYER)
+        if identity.account_id is None:
+            raise HTTPException(403, "Escolha uma conta de comprador.")
+        return identity.account_id
+
     def protected_page(
         self, title: str, role: AccessRole,
     ) -> Callable[[Request], Response]:

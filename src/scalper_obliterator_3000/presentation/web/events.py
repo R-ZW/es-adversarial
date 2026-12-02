@@ -89,8 +89,15 @@ class EventPages:
             request, self.sales.set_holder_verification,
         )
 
+    async def set_nominal_tickets(self, request: Request) -> Response:
+        """Altere a disponibilidade de transferências oficiais na venda."""
+        return await self._set_policy(
+            request, self.sales.set_nominal_tickets, error_status=409,
+        )
+
     async def _set_policy(
         self, request: Request, configure: Callable[[str, bool], None],
+        *, error_status: int = 404,
     ) -> Response:
         """Valide a alteração de uma política da venda."""
         await run_in_threadpool(
@@ -106,7 +113,7 @@ class EventPages:
                 configure, sale_id, enabled == "on",
             )
         except ValueError as error:
-            raise HTTPException(404, str(error)) from error
+            raise HTTPException(error_status, str(error)) from error
         location = request.url_for("administration").include_query_params(
             resultado="politica",
         )

@@ -11,7 +11,6 @@ from starlette.responses import RedirectResponse, Response
 from ...application.checkout import CheckoutService
 from ...application.sales import SalesService
 from ...application.tickets import TicketService
-from ...domain.access import AccessRole
 from ...domain.models import (
     Event,
     OrderRequest,
@@ -43,7 +42,7 @@ class OrderPages:
 
     def begin(self, request: Request) -> Response:
         """Mostre as vendas e a quantidade para iniciar o pedido."""
-        account_id = self._buyer_id(request)
+        account_id = self.access.require_buyer(request)
         return self._begin_page(
             request, sale_id=request.query_params.get("venda", ""),
             network_label=f"rede-{account_id[:8]}" if self.access.is_demo
@@ -52,7 +51,9 @@ class OrderPages:
 
     async def prepare(self, request: Request) -> Response:
         """Valide os campos e guarde o pedido a ser revisado."""
-        account_id = await run_in_threadpool(self._buyer_id, request)
+        account_id = await run_in_threadpool(
+            self.access.require_buyer, request,
+        )
         form = await self.access.verified_form(request)
         sale_id = form_text(form, "sale_id")
         quantity = form_text(form, "quantity")
@@ -119,7 +120,7 @@ class OrderPages:
 
     def history(self, request: Request) -> Response:
         """Liste as tentativas de compra da conta autenticada."""
-        account_id = self._buyer_id(request)
+        account_id = self.access.require_buyer(request)
         return self.access.page(
             request, "orders/history.html",
             {
@@ -137,7 +138,9 @@ class OrderPages:
 
     async def appeal(self, request: Request) -> Response:
         """Registre a contestação do comprador do pedido."""
-        account_id = await run_in_threadpool(self._buyer_id, request)
+        account_id = await run_in_threadpool(
+            self.access.require_buyer, request,
+        )
         form = await self.access.verified_form(request)
         order_id = request.path_params["order_id"]
         try:
@@ -153,7 +156,9 @@ class OrderPages:
 
     async def verify_holder(self, request: Request) -> Response:
         """Conclua a verificação fictícia do pedido da conta atual."""
-        account_id = await run_in_threadpool(self._buyer_id, request)
+        account_id = await run_in_threadpool(
+            self.access.require_buyer, request,
+        )
         form = await self.access.verified_form(request)
         order_id = request.path_params["order_id"]
         action = form_text(form, "action")
@@ -175,7 +180,7 @@ class OrderPages:
         self, request: Request, *, error: str | None = None,
     ) -> Response:
         """Monte o resultado do pedido e a contestação da conta."""
-        account_id = self._buyer_id(request)
+        account_id = self.access.require_buyer(request)
         order_id = request.path_params["order_id"]
         try:
             order = self.checkout.get_order(account_id, order_id)
@@ -198,7 +203,7 @@ class OrderPages:
 
     def wallet(self, request: Request) -> Response:
         """Exiba apenas os ingressos da conta titular na sessão."""
-        account_id = self._buyer_id(request)
+        account_id = self.access.require_buyer(request)
         events = {
             entry.event.id: entry.event for entry in self.sales.list_events()
         }
@@ -244,16 +249,9 @@ class OrderPages:
             raise HTTPException(404, "Venda indisponível.")
         return selection
 
-    def _buyer_id(self, request: Request) -> str:
-        """Resolva a conta compradora pela sessão, sem ler o formulário."""
-        identity = self.access.require_role(request, AccessRole.BUYER)
-        if identity.account_id is None:
-            raise HTTPException(403, "Escolha uma conta de comprador.")
-        return identity.account_id
-
     def _get_draft(self, request: Request) -> OrderRequest:
         """Recupere o rascunho que pertence à conta da sessão."""
-        account_id = self._buyer_id(request)
+        account_id = self.access.require_buyer(request)
         draft = self.drafts.find_order_draft(
             account_id, request.path_params["order_id"],
         )

@@ -27,8 +27,15 @@
                             <p class="mb-0 mt-3"><code class="text-break">{{ ticket.id }}</code></p>
                             {% if ticket.is_nominal %}
                                 <p class="text-body-secondary mb-0 mt-2">
-                                    Ingresso nominal · Apresentação e transferência pelo Streamlit
+                                    Ingresso nominal
+                                    {% if ticket.already_transferred %} · Transferido uma vez{% endif %}
                                 </p>
+                                {% if ticket.holder_verified and not ticket.is_admitted and not ticket.already_transferred %}
+                                    <a class="btn btn-outline-secondary mt-3"
+                                       href="{{ url_for('select_recipient', ticket_id=ticket.id) }}">
+                                        Transferir ingresso
+                                    </a>
+                                {% endif %}
                             {% endif %}
                         </div>
                     </article>
