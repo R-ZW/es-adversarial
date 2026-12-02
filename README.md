@@ -22,6 +22,18 @@ Análise de uma plataforma hipotética de venda de ingressos para diferentes eve
 
 ---
 
+## Trabalho 2 — Protótipo com agentes
+
+Dois agentes compartilham o checkout de uma venda fictícia. O Revendedor decide se compra ou aguarda. O Defensor observa os desfechos e escolhe a política que valerá na próxima rodada. A bilheteria web permite operar a plataforma e acompanhar a simulação.
+
+- [Iniciar a bilheteria e carregar os exemplos](#bilheteria-web)
+- [Executar os agentes pela CLI ou pelo painel](#agentes)
+- [Arquitetura, reprodução e análise dos resultados](docs/trabalho-2.md)
+- [Execuções de referência e cálculo das métricas](docs/evidence/README.md)
+- [Relatório do Trabalho 1](#sumário)
+
+---
+
 ## Ambiente de desenvolvimento
 
 Execute os comandos na raiz do repositório, com Python 3.12 e uv. A bilheteria web é a interface principal e funciona sem chave Groq nos dois modos.
@@ -183,7 +195,7 @@ uv run python src/main.py history $execucao --json
 
 `--steps 1` permite parar após uma rodada completa. Se o provedor ficar indisponível durante uma rodada, a CLI informa o papel que ficou sem decisão. Após corrigir a configuração, use `resume` com o mesmo ID. O histórico JSON mostra a fase salva, a política vigente, as observações dos agentes, os pedidos, o saldo final e a política seguinte. Os arquivos ficam em `tmp/experiments` por padrão. Use `--data-dir` antes do subcomando para escolher outro catálogo de demonstração e `--runs-dir` para escolher outro local para as execuções.
 
-O relógio lógico avança 30 segundos entre rodadas. A semente ordena as chegadas fictícias, e o par de compradores da rede compartilhada entra na mesma rodada. As chegadas predefinidas passam pelo checkout antes da proposta do Revendedor. Quando o checkout exige verificação, o controlador conclui a conferência fictícia. Pedidos em revisão recebem uma contestação sintética e seguem a decisão de aprovação com revalidação de cota e saldo. O Defensor só propõe a política dos pedidos seguintes após observar esses resultados. Cada agente recebe o contexto da última chamada da sua sessão e consulta a observação atual. Os registros das rodadas ficam disponíveis para reabertura.
+O relógio lógico avança 30 segundos entre rodadas. A semente ordena as chegadas fictícias, e o par de compradores da rede compartilhada entra na mesma rodada. O controlador registra a proposta do Revendedor e processa as chegadas predefinidas antes de enviar ao checkout a compra proposta pelo agente. Quando o checkout exige verificação, o controlador conclui a conferência fictícia. Pedidos em revisão recebem uma contestação sintética e seguem a decisão de aprovação com revalidação de cota e saldo. O Defensor só propõe a política dos pedidos seguintes após observar esses resultados. Cada agente recebe o contexto da última chamada da sua sessão e consulta a observação atual. Os registros das rodadas ficam disponíveis para reabertura.
 
 #### Acompanhar a simulação na web
 

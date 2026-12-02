@@ -1,0 +1,104 @@
+# Trabalho 2 — Arquitetura e resultados
+
+O experimento acompanha a compra em um único evento fictício de alta demanda. O Revendedor procura adquirir ingressos para revenda dentro dos recursos da conta simulada. O Defensor procura preservar a distribuição dos ingressos e o acesso de compradores legítimos. Os dois decidem em rodadas sucessivas sobre a mesma venda isolada.
+
+## Arquitetura
+
+A bilheteria usa Starlette, Jinja2 e Bootstrap na interface web. Os serviços de aplicação executam as regras de domínio, e os repositórios gravam o estado em SQLite. A CLI e o painel **Simulação** chamam o mesmo orquestrador. Cada execução cria uma venda própria, a partir de um evento do catálogo de demonstração, e usa o mesmo serviço de checkout da plataforma. [Bilheteria](../src/scalper_obliterator_3000) · [Orquestrador das rodadas](../src/agents/rounds.py)
+
+```mermaid
+sequenceDiagram
+    actor O as Operador
+    participant C as CLI ou painel / orquestrador
+    participant R as Revendedor
+    participant V as Checkout / SQLite
+    participant D as Defensor
+    loop Uma rodada por avanço do operador
+        O->>C: Avançar ou retomar
+        C->>R: Regras vigentes, estoque e dados da própria conta
+        R-->>C: Comprar ou aguardar, com sinal e justificativa
+        C->>V: Processar chegadas fictícias e a compra proposta
+        V-->>C: Pedidos, desfechos e estoque restante
+        C->>D: Desfechos e indicadores observados
+        D-->>C: Manter ou trocar a política, com sinal e justificativa
+        C->>V: Aplicar a política para a próxima rodada
+        C-->>O: Salvar e exibir a rodada
+    end
+```
+
+| Papel | Observação | Ferramentas e regras de decisão |
+| --- | --- | --- |
+| Revendedor | Regras públicas, estoque, demanda própria, orçamento restante e seus pedidos. | `observe_purchase` consulta a venda. `record_decision` aceita `wait` com zero ou `buy` com uma quantidade inteira até o limite de estoque, cota, demanda e orçamento. A proposta cita um sinal observado. |
+| Defensor | Estoque livre, reservado e vendido, tentativas por participante, revisões, contestações e verificações. | `observe_sale` reúne o estado e os indicadores. `record_policy` aceita D1 (cota por conta), D2 (também revisão por rede) ou D3 (também verificação e cota por titular). A proposta cita um sinal que explica manter ou trocar a política. |
+
+As instruções definem objetivo, permissões e sinais por papel. Os agentes usam Agno 3.1.7 e o modelo `openai/gpt-oss-120b` via Groq. Cada papel tem uma sessão e um histórico SQLite próprios. A chamada recebe o contexto da última interação e exige uma consulta à observação atual antes de aceitar uma proposta. As ferramentas validam os parâmetros e registram uma decisão por papel. O controlador aplica os efeitos e grava as fases da rodada, permitindo retomá-la após uma falha. Os rótulos de coordenação e legitimidade estão disponíveis para a avaliação. [Revendedor](../src/agents/buyer.py) · [Defensor](../src/agents/defender.py) · [Observações](../src/agents/observations.py)
+
+Essa implementação aplica os conceitos das aulas do professor Paulo sobre instruções, contexto e memória de sessão, ferramentas, workflows, controle pelo operador, validação de propostas, registros estruturados e avaliação. O workflow fixa a ordem das ações e preserva estoque, pedidos e política entre rodadas. O modelo escolhe a proposta após observar a venda. O painel e a exportação permitem ligar a decisão pública ao dado observado e ao resultado seguinte.
+
+## Executar e conferir
+
+Na raiz do repositório, com Python 3.12 e uv, inicie a bilheteria.
+
+```powershell
+uv sync --locked
+uv run python src/web.py --mode demo
+```
+
+Abra o [catálogo local](http://127.0.0.1:8000) e selecione **Carregar exemplos**. Para verificar a plataforma pelo navegador, confira se aparecem as duas vendas e siga o [roteiro de compra, revisão e verificação](../README.md#roteiro-de-demonstração-na-web). O [roteiro de repasse e portaria](../README.md#qr-de-entrada-e-portaria-web) cobre o ingresso nominal. Para login, cadastro e portaria no modo real, use o [comando da bilheteria real](../README.md#bilheteria-web).
+
+Para rodar os agentes, copie o [modelo de configuração](../.env.example) para `.env` e preencha `GROQ_API_KEY` com a sua chave. Em outro terminal PowerShell, na mesma raiz, rode a listagem e substitua os dois identificadores pelos valores impressos. Use preferencialmente o ID da venda de exemplo D2.
+
+```powershell
+uv run python src/main.py list-events
+$evento = 'COLE_O_ID_DO_EVENTO'
+uv run python src/main.py start --event $evento --scenario shared_network --policy D2 --seed 42 --stock 16 --rounds 4 --steps 1
+$execucao = 'COLE_O_ID_DA_EXECUCAO'
+uv run python src/main.py history $execucao
+uv run python src/main.py resume $execucao
+uv run python src/main.py export $execucao --output tmp/evidencia.json
+```
+
+Depois de `start`, use o ID para reabrir essa venda em **Administração → Simulação**, no modo demonstração. Compare as rodadas 1 e 2 depois de retomar pela CLI. A política seguinte e o estoque restante da primeira rodada devem aparecer como política e estoque iniciais da segunda. Ao atualizar a página, confira que o total de rodadas e pedidos permanece. Se uma decisão ficar pendente, consulte a fase com `history` e repita `resume` com o mesmo ID. A consulta do histórico e a exportação funcionam sem chave. As métricas da exportação usam as rodadas completas.
+
+### Rever uma execução salva sem chave
+
+Uma cópia recém-clonada contém as exportações em [docs/evidence](evidence/README.md). Leia as rodadas e as decisões gravadas diretamente nesses arquivos. O painel abre pelo ID as execuções criadas localmente no diretório `tmp/experiments`.
+
+```powershell
+$registro = Get-Content -Raw -Encoding UTF8 docs/evidence/demanda-concentrada.json | ConvertFrom-Json
+$registro.rounds | Select-Object number, policy, next_policy, available_before, available_after
+$registro.policy_changes | ConvertTo-Json -Depth 8
+```
+
+Confira se a rodada 1 termina com sete ingressos e registra D1 na escolha do Defensor. A rodada 2 começa com os mesmos sete ingressos e aplica D1. Para comparar, troque o arquivo por `docs/evidence/rede-compartilhada.json` e leia `rounds` e `metrics`. Uma nova execução com a mesma semente reproduz as chegadas sintéticas. Os arquivos de referência preservam as decisões que o modelo tomou nas execuções originais.
+
+## Análise dos resultados
+
+As duas execuções tiveram quatro rodadas conectadas, D2 inicial, semente 42 e 16 ingressos a R$ 25,00. Cada uma emitiu 13 ingressos em seis pedidos. Os rótulos sintéticos distinguem demanda coordenada de demanda legítima na avaliação. [Definições e denominadores](evidence/README.md#métricas)
+
+| Execução | Ingressos para demanda coordenada | Ingressos para demanda legítima | Pedidos legítimos retidos | Revisões revertidas | Verificações exigidas |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Demanda concentrada](evidence/demanda-concentrada.json) | 7/13 | 6/13 | 0/2 | 0/0 (sem amostra) | 0/6 |
+| [Rede compartilhada](evidence/rede-compartilhada.json) | 3/13 | 10/13 | 1/5 | 1/1 | 0/6 |
+
+Na **demanda concentrada** (`3fea195ce24b4c2bb68163a85a4dd845`), o Revendedor comprou três ingressos na rodada 1. O Defensor observou três dos nove ingressos confirmados com o maior comprador e uma fila de revisão vazia. Citou a concentração para passar de D2 para D1. Na rodada 2, o Revendedor recebeu a regra D1 na observação e o checkout confirmou um pedido de duas unidades sob essa regra, reduzindo o estoque de sete para cinco.
+
+Na **rede compartilhada** (`a10dab4df3be4fce904b363a51a913b0`), um comprador legítimo teve o pedido retido na rodada 1 e precisou contestar para obter a confirmação. O Defensor citou a contestação aprovada ao manter D2. As três rodadas seguintes aplicaram D2. O registro confirma a retenção e a aprovação. A duração de espera fica em aberto.
+
+Nos dois casos, a compra inicial do Revendedor consumiu seu orçamento e contribuiu para os desfechos observados pelo Defensor. A escolha do Defensor alterou ou preservou a regra apresentada ao Revendedor e aplicada no checkout seguinte. O Revendedor passou a aguardar ao observar orçamento zero. Assim, o efeito registrado da escolha defensiva está na regra da rodada seguinte, e a mudança de decisão de compra tem como causa registrada o orçamento.
+
+### Relação com o Trabalho 1
+
+O T1 e o feedback do professor destacam que D2 e D3 têm a mesma utilidade ordinal ilustrativa `(5, 2)` contra A4, a compra coordenada por intermediários reais. A previsão é que a verificação documental acrescente atrito a compradores legítimos, enquanto intermediários com identidades válidas continuem conseguindo comprar. A [conferência manual da bilheteria](../README.md#comparar-d2-e-d3) mostrou os mesmos sete ingressos em três pedidos sob D2 e D3, com zero e três verificações, respectivamente. As rodadas dos agentes usaram D1 e D2, de modo que o efeito de D3 sobre A4 permanece uma hipótese. As frações da tabela medem desfechos dessas vendas. Os números da [matriz do T1](../README.md#modelo-estatico) representam preferências entre estratégias.
+
+D4 trata o uso e o repasse depois da compra. Na bilheteria, o ingresso pertence à conta verificada do titular atual. O repasse oficial muda a titularidade, é registrado, ocorre pelo valor de face e é limitado a um por ingresso. A portaria verifica o QR assinado, com janela próxima ao evento, validade curta e uso único. Como apontado no feedback, acordos externos continuam fora do alcance da plataforma. A implementação vincula o ingresso à conta e deixa em aberto o efeito de um vínculo a dispositivo. D4 está disponível no roteiro da bilheteria e seu efeito sobre a revenda permanece sem medida nas rodadas dos agentes.
+
+### Limitações e melhoria
+
+Há uma execução por cenário, com estoque e orçamentos fixos, chegadas predeterminadas e verificação de titular, revisão e pagamento simulados. A composição da demanda e o compartilhamento de rede variam em conjunto. As proporções são descritivas e o efeito isolado de cada fator permanece em aberto.
+
+Na rede compartilhada, a aprovação da primeira contestação continuou aparecendo no indicador acumulado até a rodada 4. Exibir lado a lado o total e a variação de retenções e aprovações na rodada ajudaria o Defensor a distinguir uma ocorrência recente de um caso anterior. Uma nova execução poderia medir se essa visibilidade muda a escolha de política.
+
+### Uso de IA
+
+O modelo via Groq produziu as propostas e as justificativas públicas dos agentes. As regras da bilheteria e o cálculo das métricas são executados pelo código da aplicação. O ChatGPT/Codex apoiou o planejamento, a implementação, as verificações e a redação da documentação. A análise usa como fonte as decisões e os desfechos registrados nas execuções vinculadas acima.
