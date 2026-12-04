@@ -7,6 +7,7 @@ from typing import Any, TypedDict
 from scalper_obliterator_3000.domain.models import OrderStatus, ReviewDecision
 
 from .catalog import read_catalog
+from .defender_decisions import defender_signal_order_ids
 from .experiment import (
     ExperimentRun,
     PurchaseRecord,
@@ -20,6 +21,12 @@ PUBLIC_SALE_FIELDS = (
     "network_review_enabled", "holder_verification_required",
 )
 OUTCOME_FIELDS = ("order_id", "quantity", "status", "refusal_reason")
+DEFENDER_COUNT_FIELDS = (
+    "confirmed_quantity", "largest_participant_quantity", "review_count",
+    "pending_review_count", "approved_appeal_count", "order_count",
+    "verification_count", "verification_refusal_count",
+    "simultaneous_network_groups",
+)
 PRIVATE_TEXT = re.compile(
     r"https?://\S+|\b[\w.+-]+@[\w.-]+\.[a-z]{2,}"
     r"|\b(?:gsk_|sk[-_]|ghp_|github_pat_|Bearer\s+)\S+"
@@ -196,6 +203,19 @@ def _defender_trace(
 ) -> dict[str, object]:
     """Guarde a projeção administrativa e os indicadores citados."""
     observation = record["observation"]
+    counts = record["indicators"]
+    indicators = {
+        field: counts[field] for field in DEFENDER_COUNT_FIELDS if field in counts
+    }
+    context = observation.get("round_context")
+    observation_context = {}
+    if context is not None:
+        observation_context["round_context"] = _select(context, (
+            "order_ids", "verification_count", "simultaneous_network_groups",
+        ))
+        indicators["round_counts"] = _select(
+            counts["round_counts"], DEFENDER_COUNT_FIELDS,
+        )
     return {
         "model_id": _public_text(record["model_id"], event_name),
         "current_policy": record["current_policy"],
@@ -214,16 +234,22 @@ def _defender_trace(
                 }
                 for item in observation["orders"]
             ],
+            **observation_context,
         },
-        "indicators": _select(record["indicators"], (
-            "confirmed_quantity", "largest_participant_quantity",
-            "review_count",
-            "pending_review_count", "approved_appeal_count",
-        )),
-        "decision": _decision_trace(
-            record["decision"], event_name, ("policy",),
-        ),
+        "indicators": indicators,
+        "decision": _defender_decision_trace(record["decision"], event_name),
     }
+
+
+def _defender_decision_trace(
+    decision: dict[str, Any], event_name: str,
+) -> dict[str, Any]:
+    """Exporte a política e, quando registrado, o recorte citado."""
+    trace = _decision_trace(decision, event_name, ("policy",))
+    if decision.get("signal_scope") is not None:
+        trace["signal_scope"] = decision["signal_scope"]
+        trace["observed_values"] = decision["observed_values"]
+    return trace
 
 
 def _purchase_trace(order: PurchaseRecord) -> dict[str, object]:
@@ -280,9 +306,9 @@ def _policy_changes(
             "observed_round": observed["number"],
             "applied_round": following["number"],
             "previous_policy": observed["policy"],
-            "decision": _decision_trace(decision, event_name, ("policy",)),
+            "decision": _defender_decision_trace(decision, event_name),
             "observation_evidence": _signal_values(record),
-            "evidence_order_ids": _review_evidence(record),
+            "evidence_order_ids": list(defender_signal_order_ids(record)),
             "available_before_application": following["available_before"],
             "available_after_round": following["available_after"],
             "orders_in_applied_round": len(purchases),
@@ -299,6 +325,8 @@ def _policy_changes(
 
 def _signal_values(record: dict[str, Any]) -> dict[str, int]:
     """Recupere da observação os valores associados ao sinal citado."""
+    if record["decision"].get("observed_values") is not None:
+        return record["decision"]["observed_values"]
     observation = record["observation"]
     indicators = record["indicators"]
     values = {
@@ -317,23 +345,6 @@ def _signal_values(record: dict[str, Any]) -> dict[str, int]:
         "stock": _select(observation["sale"], ("available_quantity",)),
     }
     return values[record["decision"]["signal"]]
-
-
-def _review_evidence(record: dict[str, Any]) -> list[str]:
-    """Identifique os pedidos compatíveis com o sinal citado na mudança."""
-    signal = record["decision"]["signal"]
-    if signal not in ("approved_appeals", "network_reviews"):
-        return []
-    return [
-        item["outcome"]["order_id"]
-        for item in record["observation"]["orders"]
-        if item["review"] and (
-            signal == "network_reviews" or (
-                item["review"]["has_appeal"]
-                and item["review"]["decision"] == ReviewDecision.APPROVE
-            )
-        )
-    ]
 
 
 def _buyer_changes(

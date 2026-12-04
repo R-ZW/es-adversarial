@@ -29,7 +29,7 @@ sequenceDiagram
 | Papel | Observação | Ferramentas e regras de decisão |
 | --- | --- | --- |
 | Revendedor | Política vigente, política e saldos antes da rodada anterior, demanda própria e situação dos seus pedidos, incluindo etapas registradas de revisão e verificação. | `observe_purchase` consulta a venda. `record_decision` aceita `wait` com zero ou `buy` com uma quantidade inteira até o limite da proposta, do estoque, da cota, da demanda e do orçamento. A proposta pode citar a política vigente, uma mudança observada ou o desfecho de um pedido próprio. |
-| Defensor | Estoque livre, reservado e vendido, tentativas por participante, revisões, contestações e verificações. | `observe_sale` reúne o estado e os indicadores. `record_policy` aceita D1 (cota por conta), D2 (também revisão por rede) ou D3 (também verificação e cota por titular). A proposta cita um sinal que explica manter ou trocar a política. |
+| Defensor | Estoque, pedidos e indicadores da rodada e da venda, incluindo revisões, contestações, verificações recusadas, concentração e simultaneidade por rede. | `observe_sale` reúne o estado e os indicadores. `record_policy` aceita D1 (cota por conta), D2 (também revisão por rede) ou D3 (também verificação e cota por titular). A proposta cita um sinal e indica se vem da rodada ou do acumulado. |
 
 As instruções definem objetivo, permissões e sinais por papel. Os agentes usam Agno 3.1.7 e o modelo `openai/gpt-oss-120b` via Groq. Cada papel tem uma sessão e um histórico SQLite próprios. A chamada recebe o contexto da última interação e exige uma consulta à observação atual antes de aceitar uma proposta. As ferramentas validam os parâmetros e registram uma decisão por papel. O controlador aplica os efeitos e grava as fases da rodada, permitindo retomá-la após uma falha. Os rótulos de coordenação e legitimidade estão disponíveis para a avaliação. [Revendedor](../src/agents/buyer.py) · [Defensor](../src/agents/defender.py) · [Observações](../src/agents/observations.py)
 
@@ -149,6 +149,14 @@ Compare com o caso em que as compras máximas foram confirmadas a cada rodada, u
 
 Se o agente comprar menos que o máximo ou aguardar, ele conserva margem para as rodadas seguintes. Se uma decisão ficar pendente, use `uv run python src/main.py resume $execucao` para retomar a mesma venda.
 
+### Conferir os indicadores do Defensor
+
+Em **Administração → Simulação**, crie uma nova venda com **Rede compartilhada**, política inicial **D2**, semente **42**, estoque **16** e quatro rodadas. Avance até a rodada 2. Abra **Defensor → Observação após o checkout** e compare as colunas **Rodada** e **Acumulado**. Na primeira rodada, os dois compradores de fundo da mesma rede chegam juntos. Um pedido passa por revisão e recebe uma decisão de aprovação. Na segunda, a revisão e a aprovação anteriores aparecem apenas no acumulado caso não haja uma nova ocorrência. A política escolhida pelo Defensor e os pedidos do Revendedor ficam registrados em cada rodada.
+
+O recorte da rodada usa os IDs dos pedidos processados no checkout daquela rodada. O acumulado considera os pedidos persistidos da venda. Os grupos simultâneos contam redes com pelo menos duas contas distintas no mesmo instante do relógio simulado. O agrupamento representa um sinal operacional, pois compradores legítimos também podem compartilhar rede. **Sem dados** indica falta de pedidos com informação de rede no recorte. Verificações recusadas contam falhas de verificação registradas no pedido. As expirações de reserva e recusas por cota ficam nos seus próprios desfechos.
+
+No histórico ou na exportação, compare `defender.indicators.round_counts` com os totais em `defender.indicators`. Confira o sinal, o recorte e o valor registrado em `defender.decision`. Para citar uma aprovação, a ferramenta exige que haja ao menos uma no recorte escolhido. O estoque e o volume de pedidos podem ser citados com valor zero. Os históricos anteriores continuam mostrando os indicadores que os agentes receberam na época.
+
 ## Análise dos resultados
 
 As duas execuções tiveram quatro rodadas conectadas, D2 inicial, semente 42 e 16 ingressos a R$ 25,00. Cada uma emitiu 13 ingressos em seis pedidos. Os rótulos sintéticos distinguem demanda coordenada de demanda legítima na avaliação. [Definições e denominadores](evidence/README.md#métricas)
@@ -182,7 +190,7 @@ D4 trata o uso e o repasse depois da compra. Na bilheteria, o ingresso pertence 
 
 Na comparação inicial entre demanda concentrada e rede compartilhada, há uma execução por cenário, e a composição da demanda varia junto com o compartilhamento de rede. Na comparação complementar, há duas aberturas por política, com estoque e orçamentos fixos, chegadas predeterminadas e verificação de titular, revisão e pagamento simulados. A amostra descreve o que ocorreu nessas vendas. A influência da verificação sobre compradores com outros orçamentos ou condições continua em aberto.
 
-Na rede compartilhada, a aprovação da primeira contestação continuou aparecendo no indicador acumulado até a rodada 4. Exibir lado a lado o total e a variação de retenções e aprovações na rodada ajudaria o Defensor a distinguir uma ocorrência recente de um caso anterior. Uma nova execução poderia medir se essa visibilidade muda a escolha de política.
+Na referência de rede compartilhada, a aprovação da primeira contestação continuou aparecendo no indicador acumulado até a rodada 4. O painel das novas execuções agora distingue o recorte da rodada do total da venda. Uma comparação entre as duas versões da observação poderia medir se essa visibilidade altera a escolha de política.
 
 ### Uso de IA
 

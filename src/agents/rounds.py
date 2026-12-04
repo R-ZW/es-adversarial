@@ -83,7 +83,10 @@ def advance_round(
             save_round(run, record)
 
         if record["phase"] == RoundPhase.DEFENDER:
-            proposal = _proposal(run, session, "defender", record["number"])
+            proposal = _proposal(
+                run, session, "defender", record["number"],
+                round_purchases=record["purchases"],
+            )
             record["defender"] = proposal
             record["next_policy"] = CheckoutPolicy(
                 proposal["decision"]["policy"],
@@ -139,6 +142,7 @@ def _proposal(
     run: ExperimentRun, session: ExperimentSession,
     role: Literal["buyer", "defender"], number: int,
     *, history: Sequence[RoundRecord] = (),
+    round_purchases: dict[str, PurchaseRecord] | None = None,
 ) -> dict[str, Any]:
     """Recupere ou solicite uma decisão para a fase atual."""
     saved = find_proposal(run, role, number)
@@ -147,7 +151,9 @@ def _proposal(
     try:
         if role == "buyer":
             return asdict(decide_buyer(session, number, history=history))
-        return asdict(decide_defender(session, number))
+        return asdict(decide_defender(
+            session, number, round_purchases=round_purchases,
+        ))
     except Exception as error:
         label = "Revendedor" if role == "buyer" else "Defensor"
         raise RuntimeError(

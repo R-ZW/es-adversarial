@@ -376,6 +376,7 @@ for _ in range(2):
 
 try:
     validate_defender_decision(
+        observation=observe_defender(concentrated),
         policy="D4", signal="stock", justification="Proposta de exemplo.",
     )
 except ValueError as error:

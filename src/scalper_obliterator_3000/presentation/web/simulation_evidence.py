@@ -3,9 +3,10 @@
 from dataclasses import dataclass
 from typing import Any
 
+from agents.defender_decisions import defender_signal_order_ids
 from agents.experiment import RoundPhase
 
-from ...domain.models import OrderStatus, RefusalReason, ReviewDecision
+from ...domain.models import OrderStatus, RefusalReason
 from ..formatting import format_reais
 
 PHASE_LABELS = {
@@ -28,6 +29,20 @@ REFUSAL_LABELS = {
     RefusalReason.REVIEW_REJECTED: "Recusado na revisão",
     RefusalReason.VERIFICATION_FAILED: "Falha na verificação",
     RefusalReason.RESERVATION_EXPIRED: "Reserva expirada",
+}
+
+DEFENDER_VALUE_LABELS = {
+    "order_count": "pedidos",
+    "largest_participant_quantity": "ingressos com o maior comprador",
+    "confirmed_quantity": "ingressos confirmados",
+    "review_count": "revisões",
+    "pending_review_count": "revisões pendentes",
+    "approved_appeal_count": "contestações aprovadas",
+    "verification_count": "verificações exigidas",
+    "verification_refusal_count": "verificações recusadas",
+    "simultaneous_network_groups": "grupos simultâneos por rede",
+    "available_quantity": "ingressos disponíveis",
+    "reserved_quantity": "ingressos reservados na observação",
 }
 
 
@@ -84,8 +99,23 @@ def defender_evidence(record: dict[str, Any]) -> SignalEvidence:
     """Relacione a política proposta aos indicadores lidos pelo Defensor."""
     indicators = record["indicators"]
     observation = record["observation"]
-    signal = record["decision"]["signal"]
-    review_orders = [item for item in observation["orders"] if item["review"]]
+    decision = record["decision"]
+    signal = decision["signal"]
+    related = defender_signal_order_ids(record)
+    values = decision.get("observed_values")
+    if values is not None:
+        scope = (
+            "Na rodada" if decision["signal_scope"] == "round"
+            else "No acumulado"
+        )
+        if signal == "stock":
+            scope = "Na observação"
+        description = " · ".join(
+            f"{DEFENDER_VALUE_LABELS[key]} {value}"
+            for key, value in values.items()
+        )
+        return SignalEvidence(f"{scope} · {description}.", related)
+
     summary = {
         "concentration": f"Maior participante: "
         f"{indicators['largest_participant_quantity']} de "
@@ -101,16 +131,6 @@ def defender_evidence(record: dict[str, Any]) -> SignalEvidence:
         "stock": f"Estoque restante na consulta: "
         f"{observation['sale']['available_quantity']}.",
     }
-    if signal == "approved_appeals":
-        review_orders = [
-            item for item in review_orders
-            if item["review"]["has_appeal"]
-            and item["review"]["decision"] == ReviewDecision.APPROVE
-        ]
-    related = (
-        tuple(item["outcome"]["order_id"] for item in review_orders)
-        if signal in ("approved_appeals", "network_reviews") else ()
-    )
     return SignalEvidence(
         summary.get(signal, "Sinal registrado na decisão."), related,
     )

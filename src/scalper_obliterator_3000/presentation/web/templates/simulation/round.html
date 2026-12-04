@@ -116,8 +116,44 @@
                     {% set defender = record.defender %}
                     <h4 class="h6">Observação após o checkout</h4>
                     {{ sale_observation(defender.observation.sale) }}
-                    <p class="mb-2">Maior comprador: {{ defender.indicators.largest_participant_quantity }} de {{ defender.indicators.confirmed_quantity }} unidades confirmadas. Verificações exigidas: {{ defender.observation.verification_count }}.</p>
-                    <p class="mb-2">Revisões: {{ defender.indicators.review_count }} · Pendentes: {{ defender.indicators.pending_review_count }} · Contestações aprovadas: {{ defender.indicators.approved_appeal_count }}</p>
+                    {% set totals = defender.indicators %}
+                    {% if totals.round_counts %}
+                        {% set recent = totals.round_counts %}
+                        <div class="table-responsive mb-2">
+                            <table class="table table-sm mb-0">
+                                <caption class="visually-hidden">Indicadores do Defensor por rodada e acumulados</caption>
+                                <thead>
+                                    <tr><th scope="col">Indicador</th><th scope="col">Rodada</th><th scope="col">Acumulado</th></tr>
+                                </thead>
+                                <tbody>
+                                    {% for label, key in (
+                                        ('Pedidos', 'order_count'),
+                                        ('Revisões por rede', 'review_count'),
+                                        ('Revisões ainda pendentes', 'pending_review_count'),
+                                        ('Contestações aprovadas', 'approved_appeal_count'),
+                                        ('Verificações exigidas', 'verification_count'),
+                                        ('Verificações recusadas', 'verification_refusal_count'),
+                                        ('Grupos simultâneos por rede', 'simultaneous_network_groups'),
+                                    ) %}
+                                        <tr>
+                                            <th scope="row">{{ label }}</th>
+                                            <td>{{ recent[key] if recent[key] is not none else 'Sem dados' }}</td>
+                                            <td>{{ totals[key] if totals[key] is not none else 'Sem dados' }}</td>
+                                        </tr>
+                                    {% endfor %}
+                                    <tr>
+                                        <th scope="row">Ingressos com o maior comprador</th>
+                                        <td>{{ recent.largest_participant_quantity }} de {{ recent.confirmed_quantity }}</td>
+                                        <td>{{ totals.largest_participant_quantity }} de {{ totals.confirmed_quantity }}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <p class="small text-body-secondary">Compradores legítimos também podem compartilhar rede e horário.</p>
+                    {% else %}
+                        <p class="mb-2">Maior comprador: {{ totals.largest_participant_quantity }} de {{ totals.confirmed_quantity }} unidades confirmadas. Verificações exigidas: {{ defender.observation.verification_count }}.</p>
+                        <p class="mb-2">Revisões: {{ totals.review_count }} · Pendentes: {{ totals.pending_review_count }} · Contestações aprovadas: {{ totals.approved_appeal_count }}</p>
+                    {% endif %}
                     <details class="mb-3">
                         <summary>Tentativas observadas ({{ defender.observation.orders | length }})</summary>
                         <ul class="list-unstyled mb-0 mt-2">

@@ -1,6 +1,6 @@
 """Projeções do estado da venda para os papéis do experimento."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -101,6 +101,15 @@ class DefenderOrder:
 
 
 @dataclass(frozen=True)
+class DefenderRoundContext:
+    """Separe os pedidos e controles registrados na rodada após o checkout."""
+
+    order_ids: tuple[str, ...]
+    verification_count: int
+    simultaneous_network_groups: int | None
+
+
+@dataclass(frozen=True)
 class DefenderObservation:
     """Estoque, tentativas e sinais operacionais à disposição da defesa."""
 
@@ -110,6 +119,8 @@ class DefenderObservation:
     sold_quantity: int
     verification_count: int
     orders: tuple[DefenderOrder, ...]
+    simultaneous_network_groups: int | None = None
+    round_context: DefenderRoundContext | None = None
 
 
 def observe_buyer(
@@ -166,7 +177,10 @@ def _previous_buyer_round(record: RoundRecord) -> PreviousBuyerRound | None:
     )
 
 
-def observe_defender(session: ExperimentSession) -> DefenderObservation:
+def observe_defender(
+    session: ExperimentSession,
+    round_purchases: Mapping[str, PurchaseRecord] | None = None,
+) -> DefenderObservation:
     """Projete tentativas e sinais de revisão visíveis à administração."""
     event, sale = _get_sale(session)
     orders = sorted(
@@ -188,6 +202,21 @@ def observe_defender(session: ExperimentSession) -> DefenderObservation:
             has_appeal=details.appealed_at is not None,
             decision=details.decision,
         )
+    round_context = None
+    if round_purchases is not None:
+        round_orders = [
+            order for order in orders if order.request.id in round_purchases
+        ]
+        round_context = DefenderRoundContext(
+            order_ids=tuple(order.request.id for order in round_orders),
+            verification_count=sum(
+                round_purchases[order.request.id]["initial_status"]
+                == OrderStatus.AWAITING_VERIFICATION for order in round_orders
+            ),
+            simultaneous_network_groups=_simultaneous_network_groups(
+                round_orders,
+            ),
+        )
     return DefenderObservation(
         session_id=f"{session.id}:defender",
         sale=_public_sale(event, sale),
@@ -201,7 +230,22 @@ def observe_defender(session: ExperimentSession) -> DefenderObservation:
             )
             for order in orders
         ),
+        simultaneous_network_groups=_simultaneous_network_groups(orders),
+        round_context=round_context,
     )
+
+
+def _simultaneous_network_groups(orders: Sequence[Order]) -> int | None:
+    """Conte redes com contas distintas no mesmo instante, em agregado."""
+    accounts: dict[tuple[str, datetime], set[str]] = {}
+    for order in orders:
+        request = order.request
+        if request.network_label is not None:
+            group = (request.network_label, order.created_at)
+            accounts.setdefault(group, set()).add(request.account_id)
+    if not accounts:
+        return None
+    return sum(len(members) > 1 for members in accounts.values())
 
 
 def _participant_orders(
