@@ -72,6 +72,35 @@ $registro.policy_changes | ConvertTo-Json -Depth 8
 
 Confira se a rodada 1 termina com sete ingressos e registra D1 na escolha do Defensor. A rodada 2 começa com os mesmos sete ingressos e aplica D1. Para comparar, troque o arquivo por `docs/evidence/rede-compartilhada.json` e leia `rounds` e `metrics`. Uma nova execução com a mesma semente reproduz as chegadas sintéticas. Os arquivos de referência preservam as decisões que o modelo tomou nas execuções originais.
 
+### Conferir a margem de compra na rodada 2
+
+No cenário **Demanda em várias rodadas**, o Revendedor usa uma única conta fictícia. Sua demanda total é de até quatro ingressos, limitada pela cota do evento. O orçamento cobre essa demanda e cada proposta pode usar até metade da demanda total, arredondada para baixo. Os cinco compradores de fundo solicitam uma unidade cada. A semente determina a ordem das chegadas de fundo. A venda exige cota de pelo menos dois e estoque suficiente para a demanda do Revendedor e a dos cinco compradores.
+
+Na bilheteria de demonstração, carregue os exemplos e localize o evento **Festival de Rua · Demo D2** com `list-events`. Com a chave Groq configurada, execute na raiz do repositório em PowerShell.
+
+```powershell
+uv run python src/main.py list-events
+$evento = 'COLE_O_ID_DO_EVENTO_D2'
+uv run python src/main.py start --event $evento --scenario sustained_demand --policy D2 --seed 42 --stock 16 --rounds 4 --steps 2
+$execucao = 'COLE_O_ID_DA_EXECUCAO'
+$registro = uv run python src/main.py history $execucao --json | ConvertFrom-Json
+$segunda = $registro.rounds | Where-Object { $_.number -eq 2 }
+$observacao = $segunda.buyer.observation
+$emUso = [int](($observacao.orders |
+    Where-Object { $_.status -in @('confirmed', 'awaiting_verification') } |
+    Measure-Object -Property quantity -Sum).Sum)
+[pscustomobject]@{
+    EstoqueDisponivel = $observacao.sale.available_quantity
+    DemandaRestante = $observacao.requested_quantity - $emUso
+    CotaRestante = $observacao.sale.account_limit - $emUso
+    OrcamentoRestanteEmCentavos = $observacao.remaining_budget_cents
+    LimitePorProposta = $observacao.max_units_per_proposal
+    MaximoParaCompra = $segunda.buyer.max_purchase_quantity
+}
+```
+
+Abra o mesmo ID em **Administração → Simulação** e selecione **Rodada 2**. No painel do Revendedor, compare a cota e a demanda total com **Pedidos próprios observados**, além do orçamento e do máximo mostrado antes do checkout. Se a primeira compra foi de duas unidades, a rodada 2 começa com **12 ingressos em estoque**, **dois de demanda restante**, **dois de cota restante**, **R$ 50,00** de orçamento e `max_purchase_quantity = 2`. Se o agente comprou menos de duas unidades ou aguardou, restam mais recursos e o limite por proposta continua sendo dois. Caso uma decisão fique pendente, retome com `uv run python src/main.py resume $execucao --steps 1` e confira a observação gravada.
+
 ## Análise dos resultados
 
 As duas execuções tiveram quatro rodadas conectadas, D2 inicial, semente 42 e 16 ingressos a R$ 25,00. Cada uma emitiu 13 ingressos em seis pedidos. Os rótulos sintéticos distinguem demanda coordenada de demanda legítima na avaliação. [Definições e denominadores](evidence/README.md#métricas)

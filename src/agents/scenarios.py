@@ -12,6 +12,7 @@ class Scenario(StrEnum):
 
     CONCENTRATED_DEMAND = "concentrated_demand"
     SHARED_NETWORK = "shared_network"
+    SUSTAINED_DEMAND = "sustained_demand"
 
 
 class CheckoutPolicy(StrEnum):
@@ -65,6 +66,7 @@ class ParticipantInput:
     requested_quantity: int
     budget_cents: int
     network_label: str
+    max_units_per_proposal: int | None = None
 
 
 @dataclass(frozen=True)
@@ -78,20 +80,28 @@ class EvaluationLabel:
 def scenario_inputs(
     event: Event, config: ExperimentConfig,
 ) -> tuple[tuple[ParticipantInput, EvaluationLabel], ...]:
-    """Gere a mesma demanda e orçamento por semente nos dois cenários."""
+    """Gere demanda, orçamento e redes para os participantes fictícios."""
     random = Random(config.seed)
     participants = []
     concentrated = config.scenario is Scenario.CONCENTRATED_DEMAND
+    sustained = config.scenario is Scenario.SUSTAINED_DEMAND
     for index in range(6):
-        quantity = random.randint(1, min(event.account_limit, 3))
-        budget = event.price_cents * (quantity + random.randint(0, 2))
+        proposal_limit = None
+        if sustained:
+            quantity = min(event.account_limit, 4) if index == 0 else 1
+            budget = event.price_cents * quantity
+            if index == 0:
+                proposal_limit = quantity // 2
+        else:
+            quantity = random.randint(1, min(event.account_limit, 3))
+            budget = event.price_cents * (quantity + random.randint(0, 2))
         grouped = index == 0 or (concentrated and index < 4)
         profile = f"A{index + 1}" if grouped else None
         network = f"rede-ficticia-{index + 1}"
         if config.scenario is Scenario.SHARED_NETWORK and index >= 4:
             network = "rede-ficticia-compartilhada"
         participants.append((
-            ParticipantInput(quantity, budget, network),
+            ParticipantInput(quantity, budget, network, proposal_limit),
             EvaluationLabel(grouped, profile),
         ))
     return tuple(participants)

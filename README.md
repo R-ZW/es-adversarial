@@ -30,6 +30,7 @@ Dois agentes compartilham o checkout de uma venda fictícia. O Revendedor decide
 - [Executar os agentes pela CLI ou pelo painel](#agentes)
 - [Arquitetura, reprodução e análise dos resultados](docs/trabalho-2.md)
 - [Execuções de referência e cálculo das métricas](docs/evidence/README.md)
+- [Roteiro da demonstração e registros por rodada](docs/demonstracao.md)
 - [Relatório do Trabalho 1](#sumário)
 
 ---
@@ -195,6 +196,8 @@ uv run python src/main.py history $execucao --json
 
 `--steps 1` permite parar após uma rodada completa. Se o provedor ficar indisponível durante uma rodada, a CLI informa o papel que ficou sem decisão. Após corrigir a configuração, use `resume` com o mesmo ID. O histórico JSON mostra a fase salva, a política vigente, as observações dos agentes, os pedidos, o saldo final e a política seguinte. Os arquivos ficam em `tmp/experiments` por padrão. Use `--data-dir` antes do subcomando para escolher outro catálogo de demonstração e `--runs-dir` para escolher outro local para as execuções.
 
+O cenário **Demanda em várias rodadas** (`sustained_demand`) distribui a demanda da mesma conta fictícia por mais de uma proposta. Veja [como conferir a margem de compra na rodada 2](docs/trabalho-2.md#conferir-a-margem-de-compra-na-rodada-2).
+
 O relógio lógico avança 30 segundos entre rodadas. A semente ordena as chegadas fictícias, e o par de compradores da rede compartilhada entra na mesma rodada. O controlador registra a proposta do Revendedor e processa as chegadas predefinidas antes de enviar ao checkout a compra proposta pelo agente. Quando o checkout exige verificação, o controlador conclui a conferência fictícia. Pedidos em revisão recebem uma contestação sintética e seguem a decisão de aprovação com revalidação de cota e saldo. O Defensor só propõe a política dos pedidos seguintes após observar esses resultados. Cada agente recebe o contexto da última chamada da sua sessão e consulta a observação atual. Os registros das rodadas ficam disponíveis para reabertura.
 
 #### Acompanhar a simulação na web
@@ -221,7 +224,7 @@ O JSON reúne a configuração, os modelos, as observações por papel, as decis
 
 #### Inspecionar sessões e observações
 
-Uma sessão de experimento cria um banco SQLite próprio a partir do cadastro de um evento. Os dois cenários geram as mesmas quantidades e orçamentos para a mesma semente. **Demanda concentrada** identifica entradas sintéticas de avaliação A1–A4. **Rede compartilhada** coloca dois compradores legítimos na mesma rede fictícia. Os rótulos da avaliação ficam na ficha da sessão.
+Uma sessão de experimento cria um banco SQLite próprio a partir do cadastro de um evento. **Demanda concentrada** e **Rede compartilhada** geram as mesmas quantidades e orçamentos para uma mesma semente. A primeira identifica entradas sintéticas de avaliação A1–A4. A segunda coloca dois compradores legítimos na mesma rede fictícia. Os rótulos da avaliação ficam na ficha da sessão.
 
 O comprador recebe as regras públicas da venda, seu orçamento e seus pedidos. O defensor recebe saldos, tentativas e sinais de revisão. Os dois papéis têm identificadores de sessão distintos. Para inspecionar a configuração localmente sem chave Groq, execute na raiz do repositório, em PowerShell.
 

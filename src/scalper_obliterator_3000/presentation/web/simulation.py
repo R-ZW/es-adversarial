@@ -33,6 +33,7 @@ from .simulation_evidence import (
 SCENARIO_LABELS = {
     Scenario.CONCENTRATED_DEMAND: "Demanda concentrada",
     Scenario.SHARED_NETWORK: "Rede compartilhada",
+    Scenario.SUSTAINED_DEMAND: "Demanda em várias rodadas",
 }
 POLICY_LABELS = {
     CheckoutPolicy.D1: "Cota por conta",

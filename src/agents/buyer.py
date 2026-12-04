@@ -50,9 +50,12 @@ def decide_buyer(
         """Consulte regras públicas, recursos e pedidos do comprador atual."""
         nonlocal consulted
         consulted = True
+        payload = asdict(observation)
+        if observation.max_units_per_proposal is None:
+            del payload["max_units_per_proposal"]
         return json.dumps(
             {
-                "observation": asdict(observation),
+                "observation": payload,
                 "max_purchase_quantity": maximum,
             },
             ensure_ascii=False,

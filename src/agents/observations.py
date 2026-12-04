@@ -56,6 +56,7 @@ class BuyerObservation:
     requested_quantity: int
     remaining_budget_cents: int
     orders: tuple[OrderOutcome, ...]
+    max_units_per_proposal: int | None = None
 
 
 @dataclass(frozen=True)
@@ -105,6 +106,7 @@ def observe_buyer(session: ExperimentSession) -> BuyerObservation:
             0, buyer.scenario_input.budget_cents - spent,
         ),
         orders=tuple(_outcome(order) for order in orders),
+        max_units_per_proposal=buyer.scenario_input.max_units_per_proposal,
     )
 
 

@@ -21,6 +21,7 @@ from .scenarios import (
     EvaluationLabel,
     ExperimentConfig,
     ParticipantInput,
+    Scenario,
     scenario_inputs,
 )
 
@@ -64,9 +65,22 @@ def create_session(
     if stock > event.capacity:
         raise ValueError("O estoque inicial excede a capacidade do evento.")
 
+    config = replace(config, initial_stock=stock)
+    profiles = scenario_inputs(event, config)
+    if config.scenario is Scenario.SUSTAINED_DEMAND:
+        if event.account_limit < 2:
+            raise ValueError(
+                "Demanda em várias rodadas exige cota de pelo menos dois.",
+            )
+        minimum_stock = sum(inputs.requested_quantity for inputs, _ in profiles)
+        if stock < minimum_stock:
+            raise ValueError(
+                f"Demanda em várias rodadas exige estoque de pelo menos "
+                f"{minimum_stock} ingressos.",
+            )
+
     session_id = uuid4().hex
     simulation_event = replace(event, id=uuid4().hex, capacity=stock)
-    config = replace(config, initial_stock=stock)
     sessions_directory.mkdir(parents=True, exist_ok=True)
     destination = sessions_directory / session_id
 
@@ -85,9 +99,7 @@ def create_session(
         )
 
         participants = []
-        for index, (inputs, label) in enumerate(
-            scenario_inputs(event, config), start=1,
-        ):
+        for index, (inputs, label) in enumerate(profiles, start=1):
             account = Account(
                 uuid4().hex, f"Participante {index:02d}",
                 f"ficticio-{index:02d}",

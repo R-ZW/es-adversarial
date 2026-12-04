@@ -55,6 +55,8 @@ def purchase_ceiling(observation: BuyerObservation) -> int:
     if sale.price_cents:
         affordable = observation.remaining_budget_cents // sale.price_cents
         available = min(available, affordable - reserved)
+    if observation.max_units_per_proposal is not None:
+        available = min(available, observation.max_units_per_proposal)
     return max(0, available)
 
 

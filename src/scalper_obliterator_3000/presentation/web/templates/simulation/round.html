@@ -57,7 +57,12 @@
                     {% set buyer = record.buyer %}
                     <h4 class="h6">Observação antes do checkout</h4>
                     {{ sale_observation(buyer.observation.sale) }}
-                    <p class="mb-2">Orçamento de {{ buyer.observation.remaining_budget_cents | reais }} · Demanda de {{ buyer.observation.requested_quantity }} · Máximo para a proposta {{ buyer.max_purchase_quantity }}</p>
+                    <p class="mb-2">Orçamento de {{ buyer.observation.remaining_budget_cents | reais }} · Demanda total de {{ buyer.observation.requested_quantity }} ·
+                        {% if buyer.observation.max_units_per_proposal %}
+                            Limite por proposta {{ buyer.observation.max_units_per_proposal }} ·
+                        {% endif %}
+                        Máximo para a proposta {{ buyer.max_purchase_quantity }}
+                    </p>
                     <details class="mb-3">
                         <summary>Pedidos próprios observados ({{ buyer.observation.orders | length }})</summary>
                         <ul class="list-unstyled mb-0 mt-2">
