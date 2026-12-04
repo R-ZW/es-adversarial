@@ -28,7 +28,7 @@ sequenceDiagram
 
 | Papel | Observação | Ferramentas e regras de decisão |
 | --- | --- | --- |
-| Revendedor | Regras públicas, estoque, demanda própria, orçamento restante e seus pedidos. | `observe_purchase` consulta a venda. `record_decision` aceita `wait` com zero ou `buy` com uma quantidade inteira até o limite de estoque, cota, demanda e orçamento. A proposta cita um sinal observado. |
+| Revendedor | Política vigente, política e saldos antes da rodada anterior, demanda própria e situação dos seus pedidos, incluindo etapas registradas de revisão e verificação. | `observe_purchase` consulta a venda. `record_decision` aceita `wait` com zero ou `buy` com uma quantidade inteira até o limite da proposta, do estoque, da cota, da demanda e do orçamento. A proposta pode citar a política vigente, uma mudança observada ou o desfecho de um pedido próprio. |
 | Defensor | Estoque livre, reservado e vendido, tentativas por participante, revisões, contestações e verificações. | `observe_sale` reúne o estado e os indicadores. `record_policy` aceita D1 (cota por conta), D2 (também revisão por rede) ou D3 (também verificação e cota por titular). A proposta cita um sinal que explica manter ou trocar a política. |
 
 As instruções definem objetivo, permissões e sinais por papel. Os agentes usam Agno 3.1.7 e o modelo `openai/gpt-oss-120b` via Groq. Cada papel tem uma sessão e um histórico SQLite próprios. A chamada recebe o contexto da última interação e exige uma consulta à observação atual antes de aceitar uma proposta. As ferramentas validam os parâmetros e registram uma decisão por papel. O controlador aplica os efeitos e grava as fases da rodada, permitindo retomá-la após uma falha. Os rótulos de coordenação e legitimidade estão disponíveis para a avaliação. [Revendedor](../src/agents/buyer.py) · [Defensor](../src/agents/defender.py) · [Observações](../src/agents/observations.py)
@@ -100,6 +100,12 @@ $emUso = [int](($observacao.orders |
 ```
 
 Abra o mesmo ID em **Administração → Simulação** e selecione **Rodada 2**. No painel do Revendedor, compare a cota e a demanda total com **Pedidos próprios observados**, além do orçamento e do máximo mostrado antes do checkout. Se a primeira compra foi de duas unidades, a rodada 2 começa com **12 ingressos em estoque**, **dois de demanda restante**, **dois de cota restante**, **R$ 50,00** de orçamento e `max_purchase_quantity = 2`. Se o agente comprou menos de duas unidades ou aguardou, restam mais recursos e o limite por proposta continua sendo dois. Caso uma decisão fique pendente, retome com `uv run python src/main.py resume $execucao --steps 1` e confira a observação gravada.
+
+### Conferir os sinais do Revendedor
+
+Em uma nova execução, abra **Revendedor → Observação antes do checkout**. Na rodada 2, compare a política vigente com a da primeira rodada. A mesma seção mostra mudanças no estoque e no orçamento entre as duas observações. Para conferir uma compra com verificação de titular, inicie o cenário com `--policy D3`. Se o Revendedor comprar na abertura, o pedido confirmado na rodada seguinte deve exibir **Verificação de titular exigida** em **Pedidos próprios observados**. Quando um pedido próprio entrar em revisão, a mesma lista indica essa etapa. As duas indicações podem aparecer no mesmo pedido.
+
+No histórico ou na exportação, consulte `buyer.observation.current_policy`, `buyer.observation.previous_round` e `buyer.observation.orders`. Uma proposta que usa `policy_change` precisa ter uma mudança registrada entre as duas observações. Com `order_outcome`, `buyer.decision.related_order_id` deve apontar para um pedido próprio da lista. A política e os desfechos dão contexto para a escolha do modelo entre comprar e aguardar. Os limites de quantidade continuam sendo validados.
 
 ## Análise dos resultados
 

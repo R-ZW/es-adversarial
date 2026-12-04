@@ -44,6 +44,26 @@ def buyer_evidence(record: dict[str, Any]) -> SignalEvidence:
     observation = record["observation"]
     sale = observation["sale"]
     decision = record["decision"]
+    signal = decision["signal"]
+    order_id = decision.get("related_order_id")
+    if signal == "policy":
+        return SignalEvidence(
+            f"Política vigente: {observation['current_policy']}.",
+        )
+    if signal == "policy_change":
+        previous = observation["previous_round"]["policy"]
+        current = observation["current_policy"]
+        return SignalEvidence(f"Política mudou de {previous} para {current}.")
+    if signal == "order_outcome":
+        order = next(
+            item for item in observation["orders"]
+            if item["order_id"] == order_id
+        )
+        return SignalEvidence(
+            f"Situação do pedido próprio: {ORDER_LABELS[order['status']]}.",
+            (order["order_id"],),
+        )
+
     budget = format_reais(observation["remaining_budget_cents"])
     stock = sale["available_quantity"]
     summary = {
@@ -54,9 +74,8 @@ def buyer_evidence(record: dict[str, Any]) -> SignalEvidence:
         "demand": f"Demanda da conta: {observation['requested_quantity']}.",
         "last_order": "Resultado do último pedido próprio observado.",
     }
-    order_id = decision.get("related_order_id")
     return SignalEvidence(
-        summary.get(decision["signal"], "Sinal registrado na decisão."),
+        summary.get(signal, "Sinal registrado na decisão."),
         (order_id,) if order_id else (),
     )
 

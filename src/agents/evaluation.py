@@ -153,20 +153,35 @@ def _decision_trace(
 def _buyer_trace(record: dict[str, Any], event_name: str) -> dict[str, object]:
     """Guarde apenas os dados da observação e da decisão de compra."""
     observation = record["observation"]
-    limits = _select(
+    context = _select(
         observation, ("requested_quantity", "remaining_budget_cents"),
     )
     if observation.get("max_units_per_proposal") is not None:
-        limits["max_units_per_proposal"] = observation["max_units_per_proposal"]
+        context["max_units_per_proposal"] = observation["max_units_per_proposal"]
+    if "current_policy" in observation:
+        previous = observation["previous_round"]
+        context["current_policy"] = observation["current_policy"]
+        context["previous_round"] = _select(previous, (
+            "number", "policy", "available_quantity", "remaining_budget_cents",
+        )) if previous is not None else None
     return {
         "model_id": _public_text(record["model_id"], event_name),
         "observation": {
             "sale": _select(observation["sale"], PUBLIC_SALE_FIELDS),
             "orders": [
-                _select(order, OUTCOME_FIELDS)
+                {
+                    **_select(order, OUTCOME_FIELDS),
+                    **{
+                        field: order[field]
+                        for field in (
+                            "review_required", "verification_required",
+                        )
+                        if field in order
+                    },
+                }
                 for order in observation["orders"]
             ],
-            **limits,
+            **context,
         },
         "max_purchase_quantity": record["max_purchase_quantity"],
         "decision": _decision_trace(

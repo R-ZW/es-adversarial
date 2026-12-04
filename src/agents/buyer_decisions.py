@@ -23,6 +23,9 @@ class BuyerSignal(StrEnum):
     QUOTA = "quota"
     DEMAND = "demand"
     LAST_ORDER = "last_order"
+    POLICY = "policy"
+    POLICY_CHANGE = "policy_change"
+    ORDER_OUTCOME = "order_outcome"
 
 
 @dataclass(frozen=True)
@@ -62,7 +65,7 @@ def purchase_ceiling(observation: BuyerObservation) -> int:
 
 def validate_buyer_decision(
     observation: BuyerObservation, *, action: str, quantity: int,
-    signal: str, justification: str,
+    signal: str, justification: str, related_order_id: str | None = None,
 ) -> BuyerDecision:
     """Aceite uma proposta compatível com a observação e a regra pública."""
     try:
@@ -85,7 +88,21 @@ def validate_buyer_decision(
     reason = justification.strip()
     if not reason or len(reason) > 200 or len(reason.splitlines()) != 1:
         raise ValueError("Escreva uma justificativa de até 200 caracteres.")
-    related_order_id = None
+    if buyer_signal is BuyerSignal.POLICY_CHANGE and (
+        observation.previous_round is None
+        or observation.previous_round.policy == observation.current_policy
+    ):
+        raise ValueError("A observação não registra mudança de política.")
+
+    if (
+        related_order_id is not None
+        and buyer_signal is not BuyerSignal.ORDER_OUTCOME
+    ):
+        raise ValueError("Informe um ID de pedido apenas com order_outcome.")
+    if buyer_signal is BuyerSignal.ORDER_OUTCOME and not any(
+        order.order_id == related_order_id for order in observation.orders
+    ):
+        raise ValueError("Cite o ID de um pedido próprio da observação.")
     if buyer_signal is BuyerSignal.LAST_ORDER:
         if not observation.orders:
             raise ValueError("Ainda não há pedido próprio para citar.")

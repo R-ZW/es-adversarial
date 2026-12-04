@@ -1,5 +1,6 @@
 """Coordenação das decisões e do checkout fictício de cada rodada."""
 
+from collections.abc import Sequence
 from dataclasses import asdict, replace
 from datetime import datetime, timedelta
 from random import Random
@@ -68,7 +69,7 @@ def advance_round(
 
         if record["phase"] == RoundPhase.BUYER:
             record["buyer"] = _proposal(
-                run, session, "buyer", record["number"],
+                run, session, "buyer", record["number"], history=history,
             )
             record["phase"] = RoundPhase.CHECKOUT
             save_round(run, record)
@@ -137,14 +138,16 @@ def _begin_round(
 def _proposal(
     run: ExperimentRun, session: ExperimentSession,
     role: Literal["buyer", "defender"], number: int,
+    *, history: Sequence[RoundRecord] = (),
 ) -> dict[str, Any]:
     """Recupere ou solicite uma decisão para a fase atual."""
     saved = find_proposal(run, role, number)
     if saved is not None:
         return saved
     try:
-        decide = decide_buyer if role == "buyer" else decide_defender
-        return asdict(decide(session, number))
+        if role == "buyer":
+            return asdict(decide_buyer(session, number, history=history))
+        return asdict(decide_defender(session, number))
     except Exception as error:
         label = "Revendedor" if role == "buyer" else "Defensor"
         raise RuntimeError(

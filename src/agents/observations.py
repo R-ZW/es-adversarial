@@ -1,5 +1,6 @@
 """Projeções do estado da venda para os papéis do experimento."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -13,6 +14,8 @@ from scalper_obliterator_3000.domain.models import (
     SaleSession,
 )
 
+from .experiment import PurchaseRecord, RoundPhase, RoundRecord
+from .scenarios import CheckoutPolicy
 from .sessions import ExperimentSession
 
 
@@ -48,6 +51,24 @@ class OrderOutcome:
 
 
 @dataclass(frozen=True)
+class BuyerOrderOutcome(OrderOutcome):
+    """Resultado do pedido próprio e etapas conhecidas do checkout."""
+
+    review_required: bool | None
+    verification_required: bool | None
+
+
+@dataclass(frozen=True)
+class PreviousBuyerRound:
+    """Condições públicas e orçamento lidos antes do checkout anterior."""
+
+    number: int
+    policy: CheckoutPolicy
+    available_quantity: int
+    remaining_budget_cents: int
+
+
+@dataclass(frozen=True)
 class BuyerObservation:
     """Catálogo, recursos disponíveis e resultados do próprio comprador."""
 
@@ -55,7 +76,9 @@ class BuyerObservation:
     sale: PublicSale
     requested_quantity: int
     remaining_budget_cents: int
-    orders: tuple[OrderOutcome, ...]
+    orders: tuple[BuyerOrderOutcome, ...]
+    current_policy: CheckoutPolicy
+    previous_round: PreviousBuyerRound | None = None
     max_units_per_proposal: int | None = None
 
 
@@ -89,24 +112,57 @@ class DefenderObservation:
     orders: tuple[DefenderOrder, ...]
 
 
-def observe_buyer(session: ExperimentSession) -> BuyerObservation:
+def observe_buyer(
+    session: ExperimentSession, history: Sequence[RoundRecord] = (),
+) -> BuyerObservation:
     """Projete o catálogo e os pedidos da conta associada ao comprador."""
     event, sale = _get_sale(session)
+    public_sale = _public_sale(event, sale)
     buyer = session.buyer
     orders = _participant_orders(session, buyer.account_id)
+    completed = [row for row in history if row["phase"] == RoundPhase.COMPLETE]
+    own_purchases = {
+        order_id: purchase
+        for row in completed
+        for order_id, purchase in row["purchases"].items()
+        if purchase["participant_id"] == buyer.account_id
+    }
     spent = sum(
         order.total_cents for order in orders
         if order.status is OrderStatus.CONFIRMED
     )
     return BuyerObservation(
         session_id=f"{session.id}:buyer",
-        sale=_public_sale(event, sale),
+        sale=public_sale,
         requested_quantity=buyer.scenario_input.requested_quantity,
         remaining_budget_cents=max(
             0, buyer.scenario_input.budget_cents - spent,
         ),
-        orders=tuple(_outcome(order) for order in orders),
+        orders=tuple(
+            _buyer_outcome(order, own_purchases.get(order.request.id))
+            for order in orders
+        ),
+        current_policy=CheckoutPolicy.from_controls(
+            public_sale.checkout_controls,
+        ),
+        previous_round=(
+            _previous_buyer_round(completed[-1]) if completed else None
+        ),
         max_units_per_proposal=buyer.scenario_input.max_units_per_proposal,
+    )
+
+
+def _previous_buyer_round(record: RoundRecord) -> PreviousBuyerRound | None:
+    """Extraia somente os campos comparáveis da última observação própria."""
+    buyer = record["buyer"]
+    if buyer is None:
+        return None
+    observation = buyer["observation"]
+    return PreviousBuyerRound(
+        record["number"],
+        CheckoutPolicy(record["policy"]),
+        observation["sale"]["available_quantity"],
+        observation["remaining_budget_cents"],
     )
 
 
@@ -180,4 +236,24 @@ def _outcome(order: Order) -> OrderOutcome:
     return OrderOutcome(
         order.request.id, order.request.quantity, order.status,
         order.refusal_reason,
+    )
+
+
+def _buyer_outcome(
+    order: Order, purchase: PurchaseRecord | None,
+) -> BuyerOrderOutcome:
+    """Mostre as etapas próprias sem revelar detalhes administrativos."""
+    review_required = verification_required = None
+    if purchase is not None:
+        initial_status = purchase["initial_status"]
+        review_required = (
+            initial_status == OrderStatus.IN_REVIEW
+            or purchase["review"] is not None
+        )
+        verification_required = (
+            initial_status == OrderStatus.AWAITING_VERIFICATION
+        )
+    return BuyerOrderOutcome(
+        order.request.id, order.request.quantity, order.status,
+        order.refusal_reason, review_required, verification_required,
     )

@@ -56,6 +56,25 @@
                 {% if record.buyer %}
                     {% set buyer = record.buyer %}
                     <h4 class="h6">Observação antes do checkout</h4>
+                    {% if buyer.observation.current_policy is defined %}
+                        <p class="mb-2">Política vigente · {{ buyer.observation.current_policy }} · {{ policy_labels[buyer.observation.current_policy] }}</p>
+                    {% endif %}
+                    {% if buyer.observation.previous_round %}
+                        {% set before = buyer.observation.previous_round %}
+                        <p class="mb-2">Desde a rodada {{ before.number }} ·
+                            {% if before.policy != buyer.observation.current_policy %}
+                                política de {{ before.policy }} para {{ buyer.observation.current_policy }}
+                            {% else %}
+                                mesma política {{ before.policy }}
+                            {% endif %}
+                            {% if before.available_quantity != buyer.observation.sale.available_quantity %}
+                                · estoque de {{ before.available_quantity }} para {{ buyer.observation.sale.available_quantity }}
+                            {% endif %}
+                            {% if before.remaining_budget_cents != buyer.observation.remaining_budget_cents %}
+                                · orçamento de {{ before.remaining_budget_cents | reais }} para {{ buyer.observation.remaining_budget_cents | reais }}
+                            {% endif %}
+                        </p>
+                    {% endif %}
                     {{ sale_observation(buyer.observation.sale) }}
                     <p class="mb-2">Orçamento de {{ buyer.observation.remaining_budget_cents | reais }} · Demanda total de {{ buyer.observation.requested_quantity }} ·
                         {% if buyer.observation.max_units_per_proposal %}
@@ -67,7 +86,12 @@
                         <summary>Pedidos próprios observados ({{ buyer.observation.orders | length }})</summary>
                         <ul class="list-unstyled mb-0 mt-2">
                             {% for item in buyer.observation.orders %}
-                                <li>{{ order_link(item.order_id) }} · {{ item.quantity }} un. · {{ order_labels[item.status] }}{% if item.refusal_reason %} · {{ refusal_labels[item.refusal_reason] }}{% endif %}</li>
+                                <li>
+                                    {{ order_link(item.order_id) }} · {{ item.quantity }} un. · {{ order_labels[item.status] }}
+                                    {% if item.refusal_reason %} · {{ refusal_labels[item.refusal_reason] }}{% endif %}
+                                    {% if item.verification_required %} · Verificação de titular exigida{% endif %}
+                                    {% if item.review_required %} · Revisão por rede exigida{% endif %}
+                                </li>
                             {% else %}
                                 <li>Histórico vazio.</li>
                             {% endfor %}
