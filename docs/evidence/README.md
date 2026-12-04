@@ -6,6 +6,29 @@ A avaliação complementar usa o cenário **Demanda em várias rodadas**. Ela re
 
 ## Métricas
 
+O esquema 2 inclui `outcome_metrics` no total da execução e em cada rodada concluída. Em rodadas pendentes, `outcome_metrics` aparece como `null`. A tabela reúne as medidas sem combinar distribuição, custo e atrito em uma pontuação única. Cada razão informa `numerator`, `denominator` e `ratio`. Quando o denominador é zero, `ratio` vale `null`, o que representa ausência de amostra.
+
+| Campo em `outcome_metrics` | Numerador | Denominador |
+| --- | --- | --- |
+| `confirmed_tickets.issued_units` | Unidades de pedidos confirmados. | Unidades de todos os pedidos registrados. |
+| `confirmed_tickets.coordinated_share`, `legitimate_share` e `buyer_share` | Unidades confirmadas para demanda coordenada, demanda legítima ou a conta do Revendedor, respectivamente. | Unidades confirmadas. |
+| `reviews.applied` | Pedidos que entraram em revisão por rede. | Pedidos registrados. |
+| `reviews.legitimate_held` | Pedidos legítimos que entraram em revisão por rede. | Pedidos legítimos registrados. |
+| `reviews.appeals_submitted` | Revisões com contestação enviada. | Pedidos em revisão ou que já passaram por revisão. |
+| `reviews.reversed` | Pedidos confirmados após aprovação de contestação. | Revisões com decisão registrada. |
+| `verifications.required` | Pedidos que exigiram verificação de titular. | Pedidos registrados. |
+| `verifications.legitimate_required` | Pedidos legítimos que exigiram verificação. | Pedidos legítimos registrados. |
+| `verifications.failed` | Pedidos com recusa por falha na verificação de titular. | Pedidos que exigiram verificação. |
+| `refusals.all_orders` e `legitimate_orders` | Pedidos recusados no total ou entre os legítimos, respectivamente. | Pedidos registrados no grupo correspondente. |
+| `refusals.by_reason` | Pedidos recusados por cada motivo registrado. | Pedidos recusados. |
+| `payment.buyer_budget_used` | Centavos fictícios gastos pelo Revendedor em unidades confirmadas. | Orçamento inicial do Revendedor em centavos. |
+
+Revisão, contestação e verificação representam etapas simuladas no checkout. Um mesmo pedido pode passar por mais de uma etapa. A recusa é o desfecho final do pedido. As proporções registram frequência de atrito. A execução não mede o tempo de atendimento, o esforço documental ou o lucro de revenda. Na visão por rodada, o pagamento informa a parcela do orçamento inicial usada naquela rodada.
+
+Para obter o esquema 2 de uma execução salva localmente, use `uv run python src/main.py export ID_DA_EXECUCAO --output tmp/evidencia-v2.json`. Os arquivos de referência desta pasta registram o esquema original.
+
+### Medidas do esquema original
+
 | Campo em `metrics` | Numerador | Denominador |
 | --- | --- | --- |
 | `coordinated_confirmed_units` | Ingressos confirmados de participantes rotulados como demanda coordenada. | Todos os ingressos confirmados. |

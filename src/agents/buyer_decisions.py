@@ -39,8 +39,28 @@ class BuyerDecision:
     related_order_id: str | None
 
 
-def purchase_ceiling(observation: BuyerObservation) -> int:
-    """Calcule o saldo permitido com os dados visíveis ao comprador."""
+@dataclass(frozen=True)
+class PurchaseLimits:
+    """Quantidades disponíveis sob cada restrição observada pelo comprador."""
+
+    available_stock: int
+    remaining_quota: int
+    remaining_demand: int
+    affordable_quantity: int | None
+    proposal_limit: int | None
+
+    @property
+    def maximum(self) -> int:
+        """Encontre a menor das margens aplicáveis à próxima proposta."""
+        limits = (
+            self.available_stock, self.remaining_quota, self.remaining_demand,
+            self.affordable_quantity, self.proposal_limit,
+        )
+        return max(0, min(value for value in limits if value is not None))
+
+
+def purchase_limits(observation: BuyerObservation) -> PurchaseLimits:
+    """Calcule cada margem com os pedidos e recursos próprios observados."""
     sale = observation.sale
     confirmed = sum(
         order.quantity for order in observation.orders
@@ -50,17 +70,25 @@ def purchase_ceiling(observation: BuyerObservation) -> int:
         order.quantity for order in observation.orders
         if order.status is OrderStatus.AWAITING_VERIFICATION
     )
-    available = min(
-        sale.available_quantity,
-        sale.account_limit - confirmed - reserved,
-        observation.requested_quantity - confirmed - reserved,
-    )
+    affordable = None
     if sale.price_cents:
-        affordable = observation.remaining_budget_cents // sale.price_cents
-        available = min(available, affordable - reserved)
-    if observation.max_units_per_proposal is not None:
-        available = min(available, observation.max_units_per_proposal)
-    return max(0, available)
+        affordable = max(
+            0, observation.remaining_budget_cents // sale.price_cents - reserved,
+        )
+    return PurchaseLimits(
+        available_stock=max(0, sale.available_quantity),
+        remaining_quota=max(0, sale.account_limit - confirmed - reserved),
+        remaining_demand=max(
+            0, observation.requested_quantity - confirmed - reserved,
+        ),
+        affordable_quantity=affordable,
+        proposal_limit=observation.max_units_per_proposal,
+    )
+
+
+def purchase_ceiling(observation: BuyerObservation) -> int:
+    """Calcule o máximo que o comprador pode propor na rodada."""
+    return purchase_limits(observation).maximum
 
 
 def validate_buyer_decision(

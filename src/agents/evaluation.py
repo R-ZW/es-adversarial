@@ -1,10 +1,15 @@
 """Exportação dos resultados e medidas do experimento fictício."""
 
 import re
-from collections.abc import Mapping
+from collections import Counter
+from collections.abc import Mapping, Sequence
 from typing import Any, TypedDict
 
-from scalper_obliterator_3000.domain.models import OrderStatus, ReviewDecision
+from scalper_obliterator_3000.domain.models import (
+    OrderStatus,
+    RefusalReason,
+    ReviewDecision,
+)
 
 from .catalog import read_catalog
 from .defender_decisions import defender_signal_order_ids
@@ -21,6 +26,10 @@ PUBLIC_SALE_FIELDS = (
     "network_review_enabled", "holder_verification_required",
 )
 OUTCOME_FIELDS = ("order_id", "quantity", "status", "refusal_reason")
+PURCHASE_LIMIT_FIELDS = (
+    "available_stock", "remaining_quota", "remaining_demand",
+    "affordable_quantity", "proposal_limit",
+)
 DEFENDER_COUNT_FIELDS = (
     "confirmed_quantity", "largest_participant_quantity", "review_count",
     "pending_review_count", "approved_appeal_count", "order_count",
@@ -44,6 +53,24 @@ class Ratio(TypedDict):
     ratio: float | None
 
 
+class RefusalMetrics(TypedDict):
+    """Frequência de recusas no checkout e distribuição dos motivos."""
+
+    all_orders: Ratio
+    legitimate_orders: Ratio
+    by_reason: dict[str, Ratio]
+
+
+class OutcomeMetrics(TypedDict):
+    """Medidas independentes de distribuição, atrito e pagamento fictício."""
+
+    confirmed_tickets: dict[str, Ratio]
+    reviews: dict[str, Ratio]
+    verifications: dict[str, Ratio]
+    refusals: RefusalMetrics
+    payment: dict[str, Ratio]
+
+
 def build_evidence(run: ExperimentRun) -> dict[str, object]:
     """Calcule as medidas e exporte os registros permitidos."""
     history = read_history(run)
@@ -54,8 +81,26 @@ def build_evidence(run: ExperimentRun) -> dict[str, object]:
         item.account_id: item.evaluation.coordinated
         for item in run.session.participants
     }
+    price_cents = event.price_cents
+    buyer_budget_cents = run.session.buyer.scenario_input.budget_cents
+    outcomes = _outcome_metrics(
+        [order for row in completed for order in row["purchases"].values()],
+        coordinated, price_cents=price_cents,
+        buyer_budget_cents=buyer_budget_cents,
+    )
+    rounds = []
+    for row in history:
+        trace = _round_trace(row, event.name)
+        trace["outcome_metrics"] = (
+            _outcome_metrics(
+                tuple(row["purchases"].values()), coordinated,
+                price_cents=price_cents, buyer_budget_cents=buyer_budget_cents,
+            )
+            if row["phase"] == RoundPhase.COMPLETE else None
+        )
+        rounds.append(trace)
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "run_id": run.session.id,
         "config": {
             "scenario": config.scenario,
@@ -79,10 +124,18 @@ def build_evidence(run: ExperimentRun) -> dict[str, object]:
             for item in run.session.participants
         },
         "completed_rounds": [row["number"] for row in completed],
-        "metrics": _measures(completed, coordinated),
+        "metrics": {
+            "coordinated_confirmed_units": (
+                outcomes["confirmed_tickets"]["coordinated_share"]
+            ),
+            "held_legitimate_orders": outcomes["reviews"]["legitimate_held"],
+            "reversed_reviews": outcomes["reviews"]["reversed"],
+            "required_verifications": outcomes["verifications"]["required"],
+        },
+        "outcome_metrics": outcomes,
         "policy_changes": _policy_changes(completed, event.name),
         "buyer_changes": _buyer_changes(completed, event.name),
-        "rounds": [_round_trace(row, event.name) for row in history],
+        "rounds": rounds,
     }
 
 
@@ -94,40 +147,110 @@ def _ratio(numerator: int, denominator: int) -> Ratio:
     )
 
 
-def _measures(
-    completed: list[RoundRecord], coordinated: dict[str, bool],
-) -> dict[str, Ratio]:
-    """Meça concentração, retenção, reversão de revisão e verificações."""
-    orders = [
-        order for row in completed for order in row["purchases"].values()
+def _outcome_metrics(
+    orders: Sequence[PurchaseRecord], coordinated: Mapping[str, bool], *,
+    price_cents: int, buyer_budget_cents: int,
+) -> OutcomeMetrics:
+    """Meça desfechos de checkout sem somar grandezas de naturezas distintas."""
+    confirmed = [
+        order for order in orders if order["status"] == OrderStatus.CONFIRMED
     ]
-    confirmed = [o for o in orders if o["status"] == OrderStatus.CONFIRMED]
-    legitimate = [o for o in orders if not coordinated[o["participant_id"]]]
+    legitimate = [
+        order for order in orders if not coordinated[order["participant_id"]]
+    ]
+    reviews = [
+        (order, review) for order in orders
+        if (review := order["review"]) is not None
+    ]
     decided = [
-        (o, o["review"]) for o in orders
-        if o["review"] and o["review"]["decision"] is not None
+        (order, review)
+        for order, review in reviews if review["decision"] is not None
     ]
+    verifications = [
+        order for order in orders
+        if order["initial_status"] == OrderStatus.AWAITING_VERIFICATION
+    ]
+    refused = [
+        order for order in orders if order["status"] == OrderStatus.REFUSED
+    ]
+    refusal_counts = Counter(order["refusal_reason"] for order in refused)
+    reasons = {
+        reason.value: _ratio(refusal_counts[reason], len(refused))
+        for reason in RefusalReason
+    }
+    unrecorded = sum(
+        count for reason, count in refusal_counts.items()
+        if reason not in reasons
+    )
+    if unrecorded:
+        reasons["unrecorded_reason"] = _ratio(unrecorded, len(refused))
+    issued = sum(order["quantity"] for order in confirmed)
+    coordinated_units = sum(
+        order["quantity"]
+        for order in confirmed if coordinated[order["participant_id"]]
+    )
+    buyer_units = sum(
+        order["quantity"] for order in confirmed if order["role"] == "buyer"
+    )
     return {
-        "coordinated_confirmed_units": _ratio(
-            sum(o["quantity"] for o in confirmed
-                if coordinated[o["participant_id"]]),
-            sum(o["quantity"] for o in confirmed),
-        ),
-        "held_legitimate_orders": _ratio(
-            sum(o["review"] is not None for o in legitimate), len(legitimate),
-        ),
-        "reversed_reviews": _ratio(
-            sum(review["appealed"] is True
-                and review["decision"] == ReviewDecision.APPROVE
-                and order["status"] == OrderStatus.CONFIRMED
-                for order, review in decided),
-            len(decided),
-        ),
-        "required_verifications": _ratio(
-            sum(o["initial_status"] == OrderStatus.AWAITING_VERIFICATION
-                for o in orders),
-            len(orders),
-        ),
+        "confirmed_tickets": {
+            "issued_units": _ratio(
+                issued, sum(order["quantity"] for order in orders),
+            ),
+            "coordinated_share": _ratio(coordinated_units, issued),
+            "legitimate_share": _ratio(issued - coordinated_units, issued),
+            "buyer_share": _ratio(buyer_units, issued),
+        },
+        "reviews": {
+            "applied": _ratio(len(reviews), len(orders)),
+            "legitimate_held": _ratio(
+                sum(order["review"] is not None for order in legitimate),
+                len(legitimate),
+            ),
+            "appeals_submitted": _ratio(
+                sum(review["appealed"] is True for _, review in reviews),
+                len(reviews),
+            ),
+            "reversed": _ratio(
+                sum(
+                    review["appealed"] is True
+                    and review["decision"] == ReviewDecision.APPROVE
+                    and order["status"] == OrderStatus.CONFIRMED
+                    for order, review in decided
+                ),
+                len(decided),
+            ),
+        },
+        "verifications": {
+            "required": _ratio(len(verifications), len(orders)),
+            "legitimate_required": _ratio(
+                sum(
+                    not coordinated[order["participant_id"]]
+                    for order in verifications
+                ),
+                len(legitimate),
+            ),
+            "failed": _ratio(
+                sum(
+                    order["refusal_reason"] == RefusalReason.VERIFICATION_FAILED
+                    for order in verifications
+                ),
+                len(verifications),
+            ),
+        },
+        "refusals": {
+            "all_orders": _ratio(len(refused), len(orders)),
+            "legitimate_orders": _ratio(
+                sum(order["status"] == OrderStatus.REFUSED for order in legitimate),
+                len(legitimate),
+            ),
+            "by_reason": reasons,
+        },
+        "payment": {
+            "buyer_budget_used": _ratio(
+                buyer_units * price_cents, buyer_budget_cents,
+            ),
+        },
     }
 
 
@@ -171,7 +294,7 @@ def _buyer_trace(record: dict[str, Any], event_name: str) -> dict[str, object]:
         context["previous_round"] = _select(previous, (
             "number", "policy", "available_quantity", "remaining_budget_cents",
         )) if previous is not None else None
-    return {
+    trace = {
         "model_id": _public_text(record["model_id"], event_name),
         "observation": {
             "sale": _select(observation["sale"], PUBLIC_SALE_FIELDS),
@@ -196,6 +319,10 @@ def _buyer_trace(record: dict[str, Any], event_name: str) -> dict[str, object]:
             ("action", "quantity", "related_order_id"),
         ),
     }
+    limits = record.get("purchase_limits")
+    if limits is not None:
+        trace["purchase_limits"] = _select(limits, PURCHASE_LIMIT_FIELDS)
+    return trace
 
 
 def _defender_trace(

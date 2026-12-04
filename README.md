@@ -222,7 +222,7 @@ Use o ID exibido pela CLI ou pelo painel. A exportação lê o histórico já gr
 uv run python src/main.py export ID_DA_EXECUCAO --output tmp/evidencia.json
 ```
 
-O JSON reúne a configuração, os modelos, as observações por papel, as decisões e os desfechos. `metrics` registra o numerador, o denominador e a razão das rodadas completas. `policy_changes` mostra a decisão do Defensor e a rodada que aplicou a nova política. `buyer_changes` mostra alterações na ação ou quantidade proposta. Veja os [registros de referência e as fórmulas](docs/evidence/README.md).
+O JSON reúne a configuração, os modelos, as observações por papel, as decisões e os desfechos. `outcome_metrics` separa ingressos, revisões, verificações, recusas e pagamento fictício no total da execução e por rodada concluída. `metrics` mantém as medidas do esquema anterior. `policy_changes` mostra quando a venda aplicou a decisão do Defensor, e `buyer_changes` mostra alterações na ação ou quantidade proposta. [Registros de referência e fórmulas](docs/evidence/README.md)
 
 #### Inspecionar sessões e observações
 

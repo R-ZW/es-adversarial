@@ -82,6 +82,14 @@
                         {% endif %}
                         Máximo para a proposta {{ buyer.max_purchase_quantity }}
                     </p>
+                    {% if buyer.purchase_limits %}
+                        {% set limits = buyer.purchase_limits %}
+                        <p class="mb-2">Demanda restante {{ limits.remaining_demand }} · Cota restante {{ limits.remaining_quota }}
+                            {% if limits.affordable_quantity is not none %}
+                                · Unidades que o orçamento cobre {{ limits.affordable_quantity }}
+                            {% endif %}
+                        </p>
+                    {% endif %}
                     <details class="mb-3">
                         <summary>Pedidos próprios observados ({{ buyer.observation.orders | length }})</summary>
                         <ul class="list-unstyled mb-0 mt-2">
