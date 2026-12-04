@@ -49,7 +49,9 @@ def _parser() -> ArgumentParser:
     start.add_argument("--seed", type=int, default=42)
     start.add_argument("--policy", choices=list(CheckoutPolicy), default="D2")
     start.add_argument("--stock", type=_positive)
-    start.add_argument("--rounds", type=_positive, default=4)
+    start.add_argument(
+        "--rounds", type=_positive, help="Duração padrão do cenário se omitido.",
+    )
     start.add_argument("--steps", type=_positive, help="Rodadas por chamada.")
     resume = commands.add_parser("resume", help="Retome uma execução salva.")
     resume.add_argument("run_id")

@@ -198,6 +198,8 @@ uv run python src/main.py history $execucao --json
 
 O cenário **Demanda em várias rodadas** (`sustained_demand`) distribui a demanda da mesma conta fictícia por mais de uma proposta. Veja [como conferir a margem de compra na rodada 2](docs/trabalho-2.md#conferir-a-margem-de-compra-na-rodada-2).
 
+O cenário **Demanda em seis rodadas** (`six_round_demand`) mantém a opção de compra até a sexta rodada, mesmo após cinco compras pela quantidade máxima. [Configuração e conferência por rodada](docs/trabalho-2.md#conferir-a-margem-em-seis-rodadas)
+
 O relógio lógico avança 30 segundos entre rodadas. A semente ordena as chegadas fictícias, e o par de compradores da rede compartilhada entra na mesma rodada. O controlador registra a proposta do Revendedor e processa as chegadas predefinidas antes de enviar ao checkout a compra proposta pelo agente. Quando o checkout exige verificação, o controlador conclui a conferência fictícia. Pedidos em revisão recebem uma contestação sintética e seguem a decisão de aprovação com revalidação de cota e saldo. O Defensor só propõe a política dos pedidos seguintes após observar esses resultados. Cada agente recebe o contexto da última chamada da sua sessão e consulta a observação atual. Os registros das rodadas ficam disponíveis para reabertura.
 
 #### Acompanhar a simulação na web

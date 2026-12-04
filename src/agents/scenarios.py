@@ -7,12 +7,23 @@ from random import Random
 from scalper_obliterator_3000.domain.models import CheckoutControls, Event
 
 
+SIX_ROUND_COUNT = 6
+SIX_ROUND_PROPOSAL_LIMIT = 2
+SIX_ROUND_TARGET = (SIX_ROUND_COUNT - 1) * SIX_ROUND_PROPOSAL_LIMIT + 1
+
+
 class Scenario(StrEnum):
     """Conjuntos de entradas comparáveis para a avaliação."""
 
     CONCENTRATED_DEMAND = "concentrated_demand"
     SHARED_NETWORK = "shared_network"
     SUSTAINED_DEMAND = "sustained_demand"
+    SIX_ROUND_DEMAND = "six_round_demand"
+
+    @property
+    def required_rounds(self) -> int | None:
+        """Retorne a duração fixa quando ela fizer parte do cenário."""
+        return SIX_ROUND_COUNT if self is self.SIX_ROUND_DEMAND else None
 
 
 class CheckoutPolicy(StrEnum):
@@ -84,14 +95,17 @@ def scenario_inputs(
     random = Random(config.seed)
     participants = []
     concentrated = config.scenario is Scenario.CONCENTRATED_DEMAND
-    sustained = config.scenario is Scenario.SUSTAINED_DEMAND
+    extended = config.scenario is Scenario.SIX_ROUND_DEMAND
+    sustained = config.scenario is Scenario.SUSTAINED_DEMAND or extended
+    buyer_demand = SIX_ROUND_TARGET if extended else min(event.account_limit, 4)
+    buyer_limit = SIX_ROUND_PROPOSAL_LIMIT if extended else buyer_demand // 2
     for index in range(6):
         proposal_limit = None
         if sustained:
-            quantity = min(event.account_limit, 4) if index == 0 else 1
+            quantity = buyer_demand if index == 0 else 1
             budget = event.price_cents * quantity
             if index == 0:
-                proposal_limit = quantity // 2
+                proposal_limit = buyer_limit
         else:
             quantity = random.randint(1, min(event.account_limit, 3))
             budget = event.price_cents * (quantity + random.randint(0, 2))

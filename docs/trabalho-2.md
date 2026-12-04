@@ -107,6 +107,48 @@ Em uma nova execução, abra **Revendedor → Observação antes do checkout**. 
 
 No histórico ou na exportação, consulte `buyer.observation.current_policy`, `buyer.observation.previous_round` e `buyer.observation.orders`. Uma proposta que usa `policy_change` precisa ter uma mudança registrada entre as duas observações. Com `order_outcome`, `buyer.decision.related_order_id` deve apontar para um pedido próprio da lista. A política e os desfechos dão contexto para a escolha do modelo entre comprar e aguardar. Os limites de quantidade continuam sendo validados.
 
+### Conferir a margem em seis rodadas
+
+No cenário **Demanda em seis rodadas**, a venda isolada usa cota de 11, demanda total de 11 e limite de dois ingressos por proposta. O orçamento cobre 11 ingressos ao preço do evento. Os cinco compradores de fundo pedem uma unidade cada. O estoque inicial mínimo é de 16 ingressos, o suficiente para cobrir os 11 do Revendedor e os cinco de fundo. A cota especial é aplicada ao evento da execução. O Revendedor usa a mesma conta em toda a venda.
+
+Carregue os exemplos e selecione **Festival de Rua · Demo D2** em **Administração → Simulação**. Escolha **Demanda em seis rodadas**, estoque **16** e semente **42**. A duração padrão do cenário é seis. Com a chave Groq configurada, avance as rodadas e confira **Máximo para a proposta** na observação do Revendedor antes de cada checkout. A mesma conferência pode ser feita no terminal com o ID do evento obtido em `list-events`.
+
+```powershell
+uv run python src/main.py list-events
+$evento = 'COLE_O_ID_DO_EVENTO_D2'
+uv run python src/main.py start --event $evento --scenario six_round_demand --policy D2 --stock 16 --seed 42
+$execucao = 'COLE_O_ID_DA_EXECUCAO'
+$historico = uv run python src/main.py history $execucao --json | ConvertFrom-Json
+$historico.rounds | Where-Object { $_.buyer } | ForEach-Object {
+    $comprador = $_.buyer
+    $observacao = $comprador.observation
+    $emUso = [int](($observacao.orders |
+        Where-Object { $_.status -in @('confirmed', 'awaiting_verification') } |
+        Measure-Object -Property quantity -Sum).Sum)
+    [pscustomobject]@{
+        Rodada = $_.number
+        Estoque = $observacao.sale.available_quantity
+        DemandaRestante = $observacao.requested_quantity - $emUso
+        CotaRestante = $observacao.sale.account_limit - $emUso
+        OrcamentoEmCentavos = $observacao.remaining_budget_cents
+        MaximoParaCompra = $comprador.max_purchase_quantity
+    }
+}
+```
+
+Compare com o caso em que as compras máximas foram confirmadas a cada rodada, usando o preço de R$ 25,00 e o estoque inicial de 16. O estoque da tabela já desconta as chegadas de fundo das rodadas anteriores.
+
+| Rodada | Estoque antes do checkout | Demanda e cota restantes | Orçamento restante | Máximo da proposta |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 16 | 11 | R$ 275,00 | 2 |
+| 2 | 12 | 9 | R$ 225,00 | 2 |
+| 3 | 9 | 7 | R$ 175,00 | 2 |
+| 4 | 6 | 5 | R$ 125,00 | 2 |
+| 5 | 3 | 3 | R$ 75,00 | 2 |
+| 6 | 1 | 1 | R$ 25,00 | 1 |
+
+Se o agente comprar menos que o máximo ou aguardar, ele conserva margem para as rodadas seguintes. Se uma decisão ficar pendente, use `uv run python src/main.py resume $execucao` para retomar a mesma venda.
+
 ## Análise dos resultados
 
 As duas execuções tiveram quatro rodadas conectadas, D2 inicial, semente 42 e 16 ingressos a R$ 25,00. Cada uma emitiu 13 ingressos em seis pedidos. Os rótulos sintéticos distinguem demanda coordenada de demanda legítima na avaliação. [Definições e denominadores](evidence/README.md#métricas)

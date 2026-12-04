@@ -71,11 +71,18 @@ class ExperimentRun:
 
 def start_experiment(
     event: Event, config: ExperimentConfig, directory: Path, *,
-    rounds: int = 4,
+    rounds: int | None = None,
 ) -> ExperimentRun:
     """Prepare a venda e grave a duração e o início do relógio lógico."""
+    required_rounds = config.scenario.required_rounds
+    if rounds is None:
+        rounds = required_rounds or 4
     if type(rounds) is not int or rounds < 1:
         raise ValueError("Informe um limite positivo de rodadas.")
+    if required_rounds is not None and rounds != required_rounds:
+        raise ValueError(
+            f"Este cenário usa exatamente {required_rounds} rodadas.",
+        )
     session = create_session(event, config, directory)
     run = ExperimentRun(session, rounds, utc_now().replace(microsecond=0))
     save_decision_record(run.directory, "experiment", {

@@ -34,6 +34,7 @@ SCENARIO_LABELS = {
     Scenario.CONCENTRATED_DEMAND: "Demanda concentrada",
     Scenario.SHARED_NETWORK: "Rede compartilhada",
     Scenario.SUSTAINED_DEMAND: "Demanda em várias rodadas",
+    Scenario.SIX_ROUND_DEMAND: "Demanda em seis rodadas",
 }
 POLICY_LABELS = {
     CheckoutPolicy.D1: "Cota por conta",
@@ -173,7 +174,7 @@ class SimulationPages:
                 "policy_labels": POLICY_LABELS,
                 "fields": fields if fields is not None else {
                     "scenario": Scenario.SHARED_NETWORK, "policy": "D2",
-                    "seed": "42", "rounds": "4",
+                    "seed": "42", "rounds": "",
                 },
                 "error": error,
             },
@@ -204,9 +205,12 @@ class SimulationPages:
             Scenario(fields["scenario"]), seed,
             CheckoutPolicy(fields["policy"]), stock,
         )
+        rounds = (
+            positive_integer(fields["rounds"], "O limite de rodadas")
+            if fields["rounds"] else None
+        )
         return start_experiment(
-            event, config, self.runs_directory,
-            rounds=positive_integer(fields["rounds"], "O limite de rodadas"),
+            event, config, self.runs_directory, rounds=rounds,
         )
 
     def _load(self, run_id: str) -> ExperimentRun:

@@ -18,6 +18,7 @@ from scalper_obliterator_3000.infrastructure.sqlite_repository import (
 )
 
 from .scenarios import (
+    SIX_ROUND_TARGET,
     EvaluationLabel,
     ExperimentConfig,
     ParticipantInput,
@@ -66,21 +67,30 @@ def create_session(
         raise ValueError("O estoque inicial excede a capacidade do evento.")
 
     config = replace(config, initial_stock=stock)
-    profiles = scenario_inputs(event, config)
-    if config.scenario is Scenario.SUSTAINED_DEMAND:
-        if event.account_limit < 2:
-            raise ValueError(
-                "Demanda em várias rodadas exige cota de pelo menos dois.",
-            )
+    extended = config.scenario is Scenario.SIX_ROUND_DEMAND
+    account_limit = SIX_ROUND_TARGET if extended else event.account_limit
+    session_id = uuid4().hex
+    simulation_event = replace(
+        event, id=uuid4().hex, capacity=stock, account_limit=account_limit,
+    )
+    profiles = scenario_inputs(simulation_event, config)
+    if config.scenario is Scenario.SUSTAINED_DEMAND and account_limit < 2:
+        raise ValueError(
+            "Demanda em várias rodadas exige cota de pelo menos dois.",
+        )
+    if config.scenario in (
+        Scenario.SUSTAINED_DEMAND, Scenario.SIX_ROUND_DEMAND,
+    ):
         minimum_stock = sum(inputs.requested_quantity for inputs, _ in profiles)
         if stock < minimum_stock:
+            name = (
+                "Demanda em seis rodadas" if extended
+                else "Demanda em várias rodadas"
+            )
             raise ValueError(
-                f"Demanda em várias rodadas exige estoque de pelo menos "
-                f"{minimum_stock} ingressos.",
+                f"{name} exige estoque de pelo menos {minimum_stock} ingressos.",
             )
 
-    session_id = uuid4().hex
-    simulation_event = replace(event, id=uuid4().hex, capacity=stock)
     sessions_directory.mkdir(parents=True, exist_ok=True)
     destination = sessions_directory / session_id
 
