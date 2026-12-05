@@ -1,5 +1,7 @@
 # Engenharia de Software Adversarial - Sistema de compra de ingressos
 
+[![Testes](https://github.com/R-ZW/es-adversarial/actions/workflows/testes.yml/badge.svg)](https://github.com/R-ZW/es-adversarial/actions/workflows/testes.yml)
+
 Análise de uma plataforma hipotética de venda de ingressos para diferentes eventos. O trabalho recorta a compra em um evento de alta demanda e examina como um revendedor pode superar o limite de quatro ingressos por conta, além das respostas da plataforma e seus efeitos sobre compradores legítimos.
 
 ## 🆔 Identificação 
