@@ -1,5 +1,7 @@
 # Comparação de políticas com margem de compra
 
+[📖 README](../../../README.md) · [📘 Trabalho 1 — Relatório completo](../../trabalho-1.md) · [📗 Trabalho 2 — Relatório completo](../../trabalho-2.md) · **[⚖️ Comparação de políticas](README.md)**
+
 As execuções usam **Demanda em várias rodadas** com o mesmo evento fictício, semente 42 e estoque de 16 ingressos a R$ 25,00. A cota é de quatro. O Revendedor tem demanda total de quatro ingressos, orçamento de R$ 100,00 e limite de duas unidades por proposta. Cada comprador de fundo solicita uma unidade. As execuções foram realizadas na revisão `81810a5`, com Agno e o modelo `openai/gpt-oss-120b` via Groq.
 
 ## Protocolo

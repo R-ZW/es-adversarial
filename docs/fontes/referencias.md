@@ -1,5 +1,7 @@
 # Referências
 
+[📖 README](../../README.md) · [📘 Trabalho 1 — Relatório completo](../trabalho-1.md) · [📗 Trabalho 2 — Relatório completo](../trabalho-2.md) · **[📎 Referências](referencias.md)**
+
 ## Material da disciplina
 
 Engenharia de Software Adversarial, UNIPAMPA, 2026/2. Profs. Silvio E. Quincozes e Paulo Silas Severo de Souza. Curso no Codefólio: <https://codefolio.com.br/cursos/es-adversarial>.

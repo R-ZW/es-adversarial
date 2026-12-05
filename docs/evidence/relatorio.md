@@ -1,5 +1,7 @@
 # Relatório das rodadas adversariais
 
+[📖 README](../../README.md) · [📘 Trabalho 1 — Relatório completo](../trabalho-1.md) · [📗 Trabalho 2 — Relatório completo](../trabalho-2.md) · **[📊 Relatório das rodadas](#relatório-das-rodadas-adversariais)**
+
 O relatório reúne **22 vendas** e **51 rodadas concluídas**. A origem de cada execução está no fim do relatório.
 
 ## Linha do tempo

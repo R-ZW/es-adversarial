@@ -1,5 +1,7 @@
 # Evidências do experimento
 
+[📖 README](../../README.md) · [📘 Trabalho 1 — Relatório completo](../trabalho-1.md) · [📗 Trabalho 2 — Relatório completo](../trabalho-2.md) · **[📊 Evidências](README.md)**
+
 As duas execuções de referência usam uma venda fictícia de 16 ingressos a R$ 25,00, cota inicial de quatro por conta, política inicial D2 e semente 42. Cada execução tem quatro rodadas. A semente define as entradas e a ordem de chegada. O JSON registra as escolhas que o modelo fez nessas execuções.
 
 A avaliação complementar usa o cenário **Demanda em várias rodadas**. Ela reúne a comparação entre aberturas sob D1 e D3 e uma nova venda com decisões dos dois agentes ao longo das rodadas. [Protocolo e registros da comparação](comparacao-politicas/README.md)

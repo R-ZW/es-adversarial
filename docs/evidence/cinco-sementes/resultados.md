@@ -1,5 +1,7 @@
 # Resultados por semente e por rodada
 
+[📖 README](../../../README.md) · [📘 Trabalho 1 — Relatório completo](../../trabalho-1.md) · [📗 Trabalho 2 — Relatório completo](../../trabalho-2.md) · **[📊 Resultados por semente e por rodada](resultados.md)**
+
 ## Execuções e interrupções
 
 | Semente | Configuração | Registro por ID | Rodadas observadas | Incidentes |

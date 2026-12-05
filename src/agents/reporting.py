@@ -184,8 +184,8 @@ def _sections(
     return timeline, round_rows, round_metrics, total_row
 
 
-def _input_link(path: Path, base: Path) -> str:
-    """Relacione a origem do registro ao local de leitura do relatório."""
+def _relative_link(path: Path, base: Path) -> str:
+    """Monte um endereço a partir do local de leitura do relatório."""
     try:
         relative = Path(relpath(path.resolve(), base.resolve())).as_posix()
     except ValueError:
@@ -211,7 +211,7 @@ def render_report(paths: Sequence[Path], *, base: Path) -> str:
             raise ValueError(message) from error
         run_ids.add(run_id)
         inputs.append(
-            f"- **{label}**. [{_cell(path.name)}]({_input_link(path, base)})"
+            f"- **{label}**. [{_cell(path.name)}]({_relative_link(path, base)})"
             f" · ID {_cell(run_id)} · esquema {evidence['schema_version']}."
         )
         timelines.append(timeline)
@@ -232,8 +232,19 @@ def render_report(paths: Sequence[Path], *, base: Path) -> str:
     rounds_label = (
         "rodada concluída" if completed_total == 1 else "rodadas concluídas"
     )
+    root = Path(__file__).resolve().parents[2]
+    overview = _relative_link(root / "README.md", base)
+    first_report = _relative_link(root / "docs/trabalho-1.md", base)
+    second_report = _relative_link(root / "docs/trabalho-2.md", base)
+    navigation = (
+        f"[📖 README]({overview}) · "
+        f"[📘 Trabalho 1 — Relatório completo]({first_report}) · "
+        f"[📗 Trabalho 2 — Relatório completo]({second_report}) · "
+        "**[📊 Relatório das rodadas](#relatório-das-rodadas-adversariais)**"
+    )
     return "\n\n".join((
         "# Relatório das rodadas adversariais",
+        navigation,
         f"O relatório reúne **{len(inputs)} {sales_label}** e "
         f"**{completed_total} {rounds_label}**. "
         "A origem de cada execução está no fim do relatório.",

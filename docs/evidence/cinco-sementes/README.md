@@ -1,5 +1,7 @@
 # Avaliação com cinco sementes
 
+[📖 README](../../../README.md) · [📘 Trabalho 1 — Relatório completo](../../trabalho-1.md) · [📗 Trabalho 2 — Relatório completo](../../trabalho-2.md) · **[🌱 Avaliação com cinco sementes](README.md)**
+
 O protocolo foi fixado antes das chamadas ao modelo, com as sementes **11, 23, 42, 71 e 97**, aplicadas a todas as configurações. Cada ID corresponde a uma venda independente no cenário **Demanda em seis rodadas**. A configuração registra a revisão do código, o modelo, a cota, o orçamento e os parâmetros comuns. [Protocolo](protocolo.json)
 
 As **15 vendas** completaram as **35 rodadas previstas**. Três tentativas foram interrompidas na fase do Revendedor e retomadas com o mesmo ID. Os horários, as fases e as tentativas estão no [manifesto](execucoes.json). [Resultados de todas as vendas](resultados.md)

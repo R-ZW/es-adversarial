@@ -1,6 +1,6 @@
 # Trabalho 1 — Modelo adversarial da bilheteria
 
-[Visão geral do repositório](../README.md) · [Implementação do Trabalho 2](trabalho-2.md)
+[📖 README](../README.md) · **[📘 Trabalho 1 — Relatório completo](trabalho-1.md)** · [📗 Trabalho 2 — Relatório completo](trabalho-2.md)
 
 ## Sumário
 
