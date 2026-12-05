@@ -31,6 +31,7 @@ Dois agentes compartilham o checkout de uma venda fictícia. O Revendedor decide
 - [Arquitetura, reprodução e análise dos resultados](docs/trabalho-2.md)
 - [Execuções de referência e cálculo das métricas](docs/evidence/README.md)
 - [Roteiro da demonstração e registros por rodada](docs/demonstracao.md)
+- [Executar os testes automatizados](#testes-automatizados)
 - [Relatório do Trabalho 1](#sumário)
 
 ---
@@ -179,6 +180,16 @@ uv run python src/web.py --mode demo --data-dir tmp/copia-bilheteria
 ```
 
 Confira os eventos no catálogo, os pedidos no histórico e os códigos dos ingressos na carteira. Se houver no modo real um pedido antigo com reserva ainda vigente e verificação fictícia pendente, aguarde a expiração indicada no pedido e faça uma nova compra para passar pela conferência presencial.
+
+### Testes automatizados
+
+A suíte usa o `unittest` da biblioteca padrão e funciona sem chave Groq. Execute o comando abaixo na raiz do repositório. Acrescente `-v` para listar cada teste com a sua descrição.
+
+```sh
+uv run python -m unittest
+```
+
+Na bilheteria, os testes cobrem a cota por conta, a revisão por rede, a verificação de titular, a transferência nominal, a portaria, as credenciais e as sessões da web. Na simulação, conferem os cenários, a validação das propostas dos agentes, a CLI e rodadas conectadas com agentes roteirizados no lugar do modelo. O GitHub Actions executa a suíte no Linux e no Windows a cada push e pull request, mede a cobertura e confere se a bilheteria inicia em modo demonstração.
 
 ### Agentes
 
