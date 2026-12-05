@@ -1,7 +1,7 @@
 """Agente Defensor que propõe controles para a venda fictícia."""
 
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
 from uuid import uuid4
 
@@ -19,8 +19,9 @@ from .defender_decisions import (
     summarize_indicators,
     validate_defender_decision,
 )
-from .experiment import PurchaseRecord
+from .experiment import PurchaseRecord, RoundRecord
 from .observations import DefenderObservation, observe_defender
+from .round_history import recent_defender_rounds
 from .runtime import groq_model, save_decision_record
 from .scenarios import CheckoutPolicy
 from .sessions import ExperimentSession
@@ -37,12 +38,14 @@ class DefenderDecisionRecord:
     current_policy: CheckoutPolicy
     indicators: DefenderIndicators
     decision: DefenderDecision
+    recent_rounds: tuple[dict[str, object], ...] | None = None
 
 
 def decide_defender(
     session: ExperimentSession, round_number: int, *,
     model: Model | None = None,
     round_purchases: Mapping[str, PurchaseRecord] | None = None,
+    history: Sequence[RoundRecord] = (),
 ) -> DefenderDecisionRecord:
     """Obtenha e grave uma proposta validada para a venda fictícia."""
     if type(round_number) is not int or round_number < 1:
@@ -52,6 +55,7 @@ def decide_defender(
     observation = observe_defender(session, round_purchases)
     policy = CheckoutPolicy.from_controls(observation.sale.checkout_controls)
     indicators = summarize_indicators(observation)
+    recent = recent_defender_rounds(history, round_number)
     session_directory = session.repository.database_path.parent
     consulted = False
     decision: DefenderDecision | None = None
@@ -65,6 +69,7 @@ def decide_defender(
                 "observation": asdict(observation),
                 "current_policy": policy,
                 "indicators": asdict(indicators),
+                "recent_rounds": recent,
             },
             ensure_ascii=False,
             default=str,
@@ -113,6 +118,8 @@ def decide_defender(
             "round para a rodada ou cumulative para o acumulado. "
             "Um valor nulo indica sinal sem dados. Uma ocorrência só pode "
             "ser citada no recorte em que aparece.",
+            "Use recent_rounds para comparar os desfechos do checkout e "
+            "as políticas que você propôs nas últimas rodadas concluídas.",
             "Compare ingressos por participante com o total confirmado e "
             "pondere revisões e verificações. Compradores legítimos podem "
             "compartilhar rede e horário. Simultaneidade é um indicador "
@@ -141,7 +148,7 @@ def decide_defender(
 
     record = DefenderDecisionRecord(
         uuid4().hex, round_number, active_model.id, observation, policy,
-        indicators, decision,
+        indicators, decision, recent_rounds=recent,
     )
     save_decision_record(
         session_directory / "defender-decisions", record.id, asdict(record),

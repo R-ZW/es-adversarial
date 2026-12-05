@@ -85,6 +85,7 @@ def advance_round(
         if record["phase"] == RoundPhase.DEFENDER:
             proposal = _proposal(
                 run, session, "defender", record["number"],
+                history=history,
                 round_purchases=record["purchases"],
             )
             record["defender"] = proposal
@@ -152,7 +153,7 @@ def _proposal(
         if role == "buyer":
             return asdict(decide_buyer(session, number, history=history))
         return asdict(decide_defender(
-            session, number, round_purchases=round_purchases,
+            session, number, round_purchases=round_purchases, history=history,
         ))
     except Exception as error:
         label = "Revendedor" if role == "buyer" else "Defensor"

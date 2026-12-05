@@ -35,6 +35,8 @@ As instruções definem objetivo, permissões e sinais por papel. Os agentes usa
 
 Essa implementação aplica os conceitos das aulas do professor Paulo sobre instruções, contexto e memória de sessão, ferramentas, workflows, controle pelo operador, validação de propostas, registros estruturados e avaliação. O workflow fixa a ordem das ações e preserva estoque, pedidos e política entre rodadas. O modelo escolhe a proposta após observar a venda. O painel e a exportação permitem ligar a decisão pública ao dado observado e ao resultado seguinte.
 
+As ferramentas também oferecem um resumo de até duas rodadas concluídas. O Revendedor recebe a política pública, as próprias propostas e os desfechos dos seus pedidos. O Defensor recebe os resultados agregados do checkout e suas próprias escolhas de política. O resumo é registrado junto da proposta em `recent_rounds`. A justificativa pública, o sinal e os pedidos citados ficam ligados à observação da própria rodada.
+
 ## Executar e conferir
 
 Na raiz do repositório, com Python 3.12 e uv, inicie a bilheteria.
@@ -156,6 +158,16 @@ Em **Administração → Simulação**, crie uma nova venda com **Rede compartil
 O recorte da rodada usa os IDs dos pedidos processados no checkout daquela rodada. O acumulado considera os pedidos persistidos da venda. Os grupos simultâneos contam redes com pelo menos duas contas distintas no mesmo instante do relógio simulado. O agrupamento representa um sinal operacional, pois compradores legítimos também podem compartilhar rede. **Sem dados** indica falta de pedidos com informação de rede no recorte. Verificações recusadas contam falhas de verificação registradas no pedido. As expirações de reserva e recusas por cota ficam nos seus próprios desfechos.
 
 No histórico ou na exportação, compare `defender.indicators.round_counts` com os totais em `defender.indicators`. Confira o sinal, o recorte e o valor registrado em `defender.decision`. Para citar uma aprovação, a ferramenta exige que haja ao menos uma no recorte escolhido. O estoque e o volume de pedidos podem ser citados com valor zero. Os históricos anteriores continuam mostrando os indicadores que os agentes receberam na época.
+
+### Conferir a cadeia de decisões
+
+Abra **Administração → Simulação** e selecione uma execução salva. Na seção **Cadeia de decisões**, confira a ação, a resposta do checkout, o sinal observado pelo Defensor e a política escolhida. Quando a rodada seguinte já tiver proposta do Revendedor, use o link para conferir a margem e a escolha registradas sob a política aplicada.
+
+- **Troca de política.** Em demanda concentrada, ID `3fea195ce24b4c2bb68163a85a4dd845`, abra a rodada 1. O Defensor cita a concentração observada e escolhe D1. A rodada 2 herda D1.
+- **Manutenção justificada.** Em rede compartilhada, ID `a10dab4df3be4fce904b363a51a913b0`, abra a rodada 1. O Defensor cita a aprovação da contestação e mantém D2. O sinal aponta para o pedido.
+- **Compra com margem positiva.** Na venda conectada, ID `2831b3aaa45b4cce92e698609ff0fb55`, abra a rodada 2. O Revendedor propõe comprar duas unidades com margem de duas e cita o próprio pedido confirmado na rodada 1. A comparação registra que ele repetiu a ação e a quantidade.
+
+Use `uv run python src/main.py export ID_DA_EXECUCAO` para conferir os mesmos vínculos em `rounds[].decision_chain`. Os resumos de memória disponíveis aos agentes aparecem em `recent_rounds` nas execuções criadas com esse recurso. A cadeia das execuções anteriores é reconstruída a partir dos registros salvos.
 
 ## Análise dos resultados
 

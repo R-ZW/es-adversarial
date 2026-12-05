@@ -55,6 +55,10 @@ Ambas as execuções tiveram seis pedidos e emitiram 13 ingressos. Como a classi
 
 ## Como ler as decisões
 
+Em `rounds[].decision_chain`, `action` guarda a proposta do Revendedor, a margem e os valores associados ao sinal citado. `response` reúne os desfechos do checkout e identifica o pedido da própria conta. `observation` liga a decisão do Defensor ao sinal, ao recorte e aos pedidos que ele citou. `next_decision` registra a proposta defensiva, a política aplicada ao estado da venda e a decisão do Revendedor na rodada seguinte quando já houver registro. Etapas pendentes aparecem como `null`.
+
+`changes` compara rodadas consecutivas com os dados salvos. A quantidade é a diferença entre as propostas, e o desfecho próprio é comparado pelas etapas e pelo estado final do pedido. Os resumos `recent_rounds` ficam no registro de cada papel nas novas execuções. Cada um contém até duas rodadas concluídas anteriores à decisão. A cadeia pode ser reconstituída também ao exportar uma execução anterior.
+
 Em `policy_changes`, abra a rodada indicada em `observed_round` e confira o sinal, a justificativa e, quando houver, os IDs dos pedidos citados. Abra `applied_round` para verificar qual política governou o checkout seguinte. Em `buyer_changes`, compare a ação e o máximo permitido com a observação de orçamento, demanda, estoque e pedidos próprios.
 
 Os registros públicos selecionam os campos dos desfechos e preservam identificadores fictícios. Arquivos de configuração local, histórico bruto das conversas, nomes de eventos, rótulos de rede e códigos de titular ficam fora da exportação. As justificativas passam por filtragem de padrões privados.

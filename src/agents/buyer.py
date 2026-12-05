@@ -18,6 +18,7 @@ from .buyer_decisions import (
 )
 from .experiment import RoundRecord
 from .observations import BuyerObservation, observe_buyer
+from .round_history import recent_buyer_rounds
 from .runtime import groq_model, save_decision_record
 from .sessions import ExperimentSession
 
@@ -33,6 +34,7 @@ class BuyerDecisionRecord:
     max_purchase_quantity: int
     decision: BuyerDecision
     purchase_limits: PurchaseLimits | None = None
+    recent_rounds: tuple[dict[str, object], ...] | None = None
 
 
 def decide_buyer(
@@ -47,6 +49,7 @@ def decide_buyer(
     observation = observe_buyer(session, history)
     limits = purchase_limits(observation)
     maximum = limits.maximum
+    recent = recent_buyer_rounds(history, round_number)
     session_directory = session.repository.database_path.parent
     consulted = False
     decision: BuyerDecision | None = None
@@ -63,6 +66,7 @@ def decide_buyer(
                 "observation": payload,
                 "purchase_limits": asdict(limits),
                 "max_purchase_quantity": maximum,
+                "recent_rounds": recent,
             },
             ensure_ascii=False,
             default=str,
@@ -111,6 +115,8 @@ def decide_buyer(
             "rodada anterior. Em pedidos próprios, review_required e "
             "verification_required indicam etapas registradas. Um valor nulo "
             "indica falta de registro para esse pedido.",
+            "Use recent_rounds para comparar a política, suas propostas e "
+            "os desfechos dos seus pedidos nas últimas rodadas concluídas.",
             "Proponha buy com quantidade inteira entre 1 e o máximo, ou wait "
             "com quantidade zero. Reduzir a compra é escolher uma quantidade "
             "menor. Se o máximo for zero, aguarde.",
@@ -134,7 +140,7 @@ def decide_buyer(
 
     record = BuyerDecisionRecord(
         uuid4().hex, round_number, active_model.id, observation,
-        maximum, decision, purchase_limits=limits,
+        maximum, decision, purchase_limits=limits, recent_rounds=recent,
     )
     save_decision_record(
         session_directory / "buyer-decisions", record.id, asdict(record),

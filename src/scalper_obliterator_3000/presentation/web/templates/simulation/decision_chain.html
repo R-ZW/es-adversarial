@@ -1,0 +1,82 @@
+{% set chain = decision_chain %}
+<section class="empty-catalog rounded-3 p-3 mb-4" aria-labelledby="decision-chain-heading">
+    <h3 class="h5 mb-3" id="decision-chain-heading">Cadeia de decisões</h3>
+    <dl class="mb-0">
+        <dt>Ação do Revendedor</dt>
+        <dd>
+            {% if chain.action %}
+                {{ 'Comprar ' ~ chain.action.quantity if chain.action.action == 'buy' else 'Aguardar' }}
+                · Margem de compra {{ chain.action.max_purchase_quantity }}
+                <div class="small">{{ chain.action.justification }} <a href="#buyer-role">Ver sinal citado</a></div>
+            {% else %}
+                Aguardando proposta.
+            {% endif %}
+        </dd>
+        <dt>Resposta do checkout</dt>
+        <dd>
+            {% if chain.response %}
+                {{ chain.response.order_count }} pedidos · {{ chain.response.confirmed_units }} ingressos confirmados · {{ chain.response.refused_orders }} recusas
+                {% if chain.response.reviewed_orders %} · Revisões {{ chain.response.reviewed_orders }}{% endif %}
+                {% if chain.response.verification_requests %} · Verificações exigidas {{ chain.response.verification_requests }}{% endif %}
+                {% for order in chain.response.buyer_orders %}
+                    <div class="small">
+                        {{ order_link(order.order_id) }} · {{ order_labels[order.initial_status] }}
+                        {% if order.initial_status != order.status %} → {{ order_labels[order.status] }}{% endif %}
+                    </div>
+                {% endfor %}
+            {% else %}
+                Aguardando conclusão do checkout.
+            {% endif %}
+        </dd>
+        <dt>Observação citada pelo Defensor</dt>
+        <dd>
+            {% if chain.observation %}
+                {% set signal = defender_evidence(record.defender) %}
+                {{ signal.text }}
+                {% for id in signal.order_ids %}{{ order_link(id) }}{% endfor %}
+            {% else %}
+                Aguardando decisão com sinal registrado.
+            {% endif %}
+        </dd>
+        <dt>Próxima decisão</dt>
+        <dd class="mb-0">
+            {% set next = chain.next_decision %}
+            {% if next.defender %}
+                {{ 'Manter' if next.defender.policy == record.policy else 'Mudar para' }} {{ next.defender.policy }}
+                {% if not next.policy_for_next_round %} · Aplicação pendente{% endif %}
+                <div class="small">{{ next.defender.justification }}</div>
+            {% else %}
+                Aguardando proposta do Defensor.
+            {% endif %}
+            {% if next.following_buyer %}
+                {% set following = next.following_buyer %}
+                <div class="small">
+                    <a href="{{ url_for('simulation_run', run_id=run.session.id).include_query_params(rodada=following.round) }}">Rodada {{ following.round }}</a>
+                    · {{ following.policy }} · Revendedor
+                    {{ 'propôs comprar ' ~ following.decision.quantity if following.decision.action == 'buy' else 'propôs aguardar' }}
+                    · Margem {{ following.decision.max_purchase_quantity }}
+                </div>
+            {% endif %}
+        </dd>
+    </dl>
+    {% if chain.changes %}
+        {% set changes = chain.changes %}
+        <p class="small mt-3 mb-0">
+            Desde a rodada {{ changes.previous_round }} ·
+            {% if changes.policy_changed %}
+                política aplicada de {{ changes.previous_policy }} para {{ changes.current_policy }}
+            {% else %}
+                política aplicada mantida em {{ changes.current_policy }}
+            {% endif %}
+            {% if changes.buyer_action_changed is defined %}
+                · {{ 'ação de compra alterada' if changes.buyer_action_changed else 'mesma ação de compra' }}
+                · variação da quantidade proposta {{ '%+d' | format(changes.buyer_quantity_delta) }}
+            {% endif %}
+            {% if changes.buyer_outcome_changed is defined %}
+                · {{ 'desfecho próprio alterado' if changes.buyer_outcome_changed else 'mesmo desfecho próprio' }}
+                · variação de ingressos confirmados {{ '%+d' | format(changes.confirmed_units_delta) }}
+                {% if changes.refused_orders_delta %} · variação de recusas {{ '%+d' | format(changes.refused_orders_delta) }}{% endif %}
+            {% endif %}
+        </p>
+    {% endif %}
+</section>

@@ -49,6 +49,8 @@
         <div class="col-12 col-sm-6 col-lg-3"><dt>Política seguinte</dt><dd class="mb-0">{{ record.next_policy if record.next_policy else 'Pendente' }}</dd></div>
     </dl>
 
+    {% include 'simulation/decision_chain.html' %}
+
     <div class="row g-3">
         <section class="col-lg-6" aria-labelledby="buyer-role">
             <div class="empty-catalog rounded-3 p-4 h-100 text-body">
@@ -89,6 +91,20 @@
                                 · Unidades que o orçamento cobre {{ limits.affordable_quantity }}
                             {% endif %}
                         </p>
+                    {% endif %}
+                    {% if buyer.recent_rounds %}
+                        <details class="mb-3">
+                            <summary>Histórico oferecido ao Revendedor</summary>
+                            <ul class="list-unstyled mt-2 mb-0">
+                                {% for recent in buyer.recent_rounds %}
+                                    <li>
+                                        Rodada {{ recent.number }} · {{ recent.policy }} ·
+                                        {{ 'Comprou ' ~ recent.quantity if recent.action == 'buy' else 'Aguardou' }}
+                                        {% for order in recent.orders %} · {{ order_link(order.order_id) }} · {{ order_labels[order.status] }}{% endfor %}
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        </details>
                     {% endif %}
                     <details class="mb-3">
                         <summary>Pedidos próprios observados ({{ buyer.observation.orders | length }})</summary>
@@ -161,6 +177,20 @@
                     {% else %}
                         <p class="mb-2">Maior comprador: {{ totals.largest_participant_quantity }} de {{ totals.confirmed_quantity }} unidades confirmadas. Verificações exigidas: {{ defender.observation.verification_count }}.</p>
                         <p class="mb-2">Revisões: {{ totals.review_count }} · Pendentes: {{ totals.pending_review_count }} · Contestações aprovadas: {{ totals.approved_appeal_count }}</p>
+                    {% endif %}
+                    {% if defender.recent_rounds %}
+                        <details class="mb-3">
+                            <summary>Histórico oferecido ao Defensor</summary>
+                            <ul class="list-unstyled mt-2 mb-0">
+                                {% for recent in defender.recent_rounds %}
+                                    <li>
+                                        Rodada {{ recent.number }} · {{ recent.policy }}
+                                        · {{ recent.checkout.confirmed_units }} unidades confirmadas
+                                        · Política proposta {{ recent.next_policy }}
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        </details>
                     {% endif %}
                     <details class="mb-3">
                         <summary>Tentativas observadas ({{ defender.observation.orders | length }})</summary>

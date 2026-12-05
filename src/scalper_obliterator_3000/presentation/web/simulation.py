@@ -8,6 +8,7 @@ from starlette.requests import Request
 from starlette.responses import RedirectResponse, Response
 
 from agents.catalog import read_catalog
+from agents.evaluation import round_decision_chain
 from agents.experiment import (
     ExperimentRun,
     RoundPhase,
@@ -99,6 +100,11 @@ class SimulationPages:
         history = read_history(run)
         record = _selected_round(history, request.query_params.get("rodada"))
         next_number = next_round_number(history)
+        previous = _adjacent_round(history, record, -1)
+        chain = round_decision_chain(
+            record, events[0].name, previous=previous,
+            following=_adjacent_round(history, record, 1),
+        ) if record is not None else None
         return self.access.page(
             request, "simulation/run.html",
             {
@@ -106,7 +112,8 @@ class SimulationPages:
                 "event": events[0],
                 "history": history,
                 "record": record,
-                "previous": _previous_round(history, record),
+                "previous": previous,
+                "decision_chain": chain,
                 "display_number": next_number,
                 "can_advance": next_number <= run.round_limit,
                 "is_pending": bool(history) and (
@@ -233,14 +240,14 @@ def _selected_round(
     raise HTTPException(404, "Rodada não encontrada.")
 
 
-def _previous_round(
-    history: list[RoundRecord], record: RoundRecord | None,
+def _adjacent_round(
+    history: list[RoundRecord], record: RoundRecord | None, offset: int,
 ) -> RoundRecord | None:
-    """Localize a rodada que antecede a observação exibida."""
+    """Localize a rodada vizinha pelo número registrado."""
     if record is None:
         return None
-    previous = record["number"] - 1
+    expected = record["number"] + offset
     return next(
-        (entry for entry in history if entry["number"] == previous),
+        (entry for entry in history if entry["number"] == expected),
         None,
     )

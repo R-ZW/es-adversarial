@@ -20,12 +20,14 @@ from .experiment import (
     RoundRecord,
     read_history,
 )
+from .round_history import checkout_summary, compare_rounds, own_order_outcomes
 
 PUBLIC_SALE_FIELDS = (
     "price_cents", "initial_capacity", "available_quantity", "account_limit",
     "network_review_enabled", "holder_verification_required",
 )
 OUTCOME_FIELDS = ("order_id", "quantity", "status", "refusal_reason")
+BUYER_ORDER_STAGES = ("review_required", "verification_required")
 PURCHASE_LIMIT_FIELDS = (
     "available_stock", "remaining_quota", "remaining_demand",
     "affordable_quantity", "proposal_limit",
@@ -88,9 +90,15 @@ def build_evidence(run: ExperimentRun) -> dict[str, object]:
         coordinated, price_cents=price_cents,
         buyer_budget_cents=buyer_budget_cents,
     )
+    indexed = {row["number"]: row for row in history}
     rounds = []
     for row in history:
         trace = _round_trace(row, event.name)
+        trace["decision_chain"] = round_decision_chain(
+            row, event.name,
+            previous=indexed.get(row["number"] - 1),
+            following=indexed.get(row["number"] + 1),
+        )
         trace["outcome_metrics"] = (
             _outcome_metrics(
                 tuple(row["purchases"].values()), coordinated,
@@ -303,9 +311,7 @@ def _buyer_trace(record: dict[str, Any], event_name: str) -> dict[str, object]:
                     **_select(order, OUTCOME_FIELDS),
                     **{
                         field: order[field]
-                        for field in (
-                            "review_required", "verification_required",
-                        )
+                        for field in BUYER_ORDER_STAGES
                         if field in order
                     },
                 }
@@ -322,6 +328,8 @@ def _buyer_trace(record: dict[str, Any], event_name: str) -> dict[str, object]:
     limits = record.get("purchase_limits")
     if limits is not None:
         trace["purchase_limits"] = _select(limits, PURCHASE_LIMIT_FIELDS)
+    if record.get("recent_rounds") is not None:
+        trace["recent_rounds"] = record["recent_rounds"]
     return trace
 
 
@@ -343,7 +351,7 @@ def _defender_trace(
         indicators["round_counts"] = _select(
             counts["round_counts"], DEFENDER_COUNT_FIELDS,
         )
-    return {
+    trace = {
         "model_id": _public_text(record["model_id"], event_name),
         "current_policy": record["current_policy"],
         "observation": {
@@ -366,6 +374,9 @@ def _defender_trace(
         "indicators": indicators,
         "decision": _defender_decision_trace(record["decision"], event_name),
     }
+    if record.get("recent_rounds") is not None:
+        trace["recent_rounds"] = record["recent_rounds"]
+    return trace
 
 
 def _defender_decision_trace(
@@ -410,6 +421,94 @@ def _round_trace(row: RoundRecord, event_name: str) -> dict[str, object]:
         "defender": (
             _defender_trace(defender, event_name) if defender else None
         ),
+    }
+
+
+def round_decision_chain(
+    row: RoundRecord, event_name: str, *,
+    previous: RoundRecord | None = None,
+    following: RoundRecord | None = None,
+) -> dict[str, object]:
+    """Ligue as etapas observadas e a próxima decisão registrada."""
+    checkout = checkout_summary(row)
+    defense = row["defender"]
+    applied = row["next_policy"] if row["phase"] == RoundPhase.COMPLETE else None
+    following_buyer = None
+    if following is not None and following["buyer"] is not None:
+        following_buyer = {
+            "round": following["number"],
+            "policy": following["policy"],
+            "decision": _buyer_choice(following["buyer"], event_name),
+        }
+    return {
+        "action": _buyer_choice(row["buyer"], event_name),
+        "response": (
+            {**checkout, "buyer_orders": own_order_outcomes(row)}
+            if checkout is not None else None
+        ),
+        "observation": {
+            "signal": defense["decision"]["signal"],
+            "signal_scope": defense["decision"].get("signal_scope"),
+            "observed_values": _signal_values(defense),
+            "related_order_ids": list(defender_signal_order_ids(defense)),
+        } if defense is not None else None,
+        "next_decision": {
+            "defender": (
+                _defender_decision_trace(defense["decision"], event_name)
+                if defense is not None else None
+            ),
+            "policy_for_next_round": applied,
+            "following_buyer": following_buyer,
+        },
+        "changes": compare_rounds(previous, row),
+    }
+
+
+def _buyer_choice(
+    record: dict[str, Any] | None, event_name: str,
+) -> dict[str, object] | None:
+    """Vincule uma proposta de compra ao sinal e à margem que a sustentam."""
+    if record is None:
+        return None
+    decision = record["decision"]
+    signal = decision["signal"]
+    observation = record["observation"]
+    sale = observation["sale"]
+    values = {
+        "stock": {"available_quantity": sale["available_quantity"]},
+        "budget": {
+            "remaining_budget_cents": observation["remaining_budget_cents"],
+        },
+        "quota": {"account_limit": sale["account_limit"]},
+        "demand": {"requested_quantity": observation["requested_quantity"]},
+        "policy": {"policy": observation.get("current_policy")},
+        "policy_change": {
+            "previous_policy": (observation.get("previous_round") or {}).get(
+                "policy",
+            ),
+            "policy": observation.get("current_policy"),
+        },
+    }.get(signal, {})
+    order_id = decision.get("related_order_id")
+    if order_id is not None:
+        values = next(
+            (
+                {
+                    field: order[field]
+                    for field in (*OUTCOME_FIELDS, *BUYER_ORDER_STAGES)
+                    if field in order
+                }
+                for order in observation["orders"]
+                if order["order_id"] == order_id
+            ),
+            {},
+        )
+    return {
+        **_decision_trace(
+            decision, event_name, ("action", "quantity", "related_order_id"),
+        ),
+        "max_purchase_quantity": record["max_purchase_quantity"],
+        "observed_values": values,
     }
 
 
