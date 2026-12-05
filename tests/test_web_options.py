@@ -3,7 +3,23 @@
 from argparse import ArgumentTypeError
 from unittest import TestCase
 
-from web import allowed_hostname, trusted_proxy_network
+from web import allowed_hostname, port_number, trusted_proxy_network
+
+
+class PortNumberTest(TestCase):
+    """Porta em que o servidor escuta."""
+
+    def test_accepts_ports_from_1_to_65535(self) -> None:
+        """Aceite as portas usadas no README e os limites da faixa."""
+        for value, port in (("1", 1), ("8001", 8001), ("65535", 65535)):
+            with self.subTest(value=value):
+                self.assertEqual(port_number(value), port)
+
+    def test_rejects_ports_outside_the_range(self) -> None:
+        """Recuse zero, negativos, valores acima da faixa e texto."""
+        for value in ("0", "-1", "65536", "8000.5", "porta", ""):
+            with self.subTest(value=value), self.assertRaises(ArgumentTypeError):
+                port_number(value)
 
 
 class AllowedHostnameTest(TestCase):

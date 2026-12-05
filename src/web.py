@@ -35,7 +35,7 @@ def main() -> None:
         help="Endereço em que o servidor escuta (padrão: 127.0.0.1).",
     )
     parser.add_argument(
-        "--port", type=int, default=8000,
+        "--port", type=port_number, default=8000,
         help="Porta local do servidor (padrão: 8000).",
     )
     parser.add_argument(
@@ -99,6 +99,13 @@ def main() -> None:
         proxy_headers=bool(options.trusted_proxy),
         forwarded_allow_ips=options.trusted_proxy,
     )
+
+
+def port_number(value: str) -> int:
+    """Aceite somente portas TCP entre 1 e 65535."""
+    if not fullmatch(r"[0-9]{1,5}", value) or not 1 <= int(value) <= 65535:
+        raise ArgumentTypeError("Informe uma porta entre 1 e 65535.")
+    return int(value)
 
 
 def allowed_hostname(value: str) -> str:
