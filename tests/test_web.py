@@ -134,6 +134,25 @@ class DemoAccessTest(WebTestCase):
         self.assertEqual(response.status_code, 422)
 
 
+class SecurityHeadersTest(WebTestCase):
+    """Cabeçalhos de segurança presentes em todas as respostas."""
+
+    expected = {
+        "x-content-type-options": "nosniff",
+        "x-frame-options": "DENY",
+        "referrer-policy": "same-origin",
+    }
+
+    def test_pages_cannot_be_framed_by_other_sites(self) -> None:
+        """Envie os cabeçalhos na página, no erro e no arquivo estático."""
+        paths = ("/", "/pagina-inexistente", "/static/bilheteria.css")
+        for path in paths:
+            response = self.client.get(path)
+            for name, value in self.expected.items():
+                with self.subTest(path=path, header=name):
+                    self.assertEqual(response.headers.get(name), value)
+
+
 class RealModeRoutesTest(WebTestCase):
     """Rotas disponíveis apenas em cada modo."""
 
