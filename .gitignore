@@ -27,3 +27,7 @@ __pycache__/
 *.sqlite*-journal
 *.sqlite*-shm
 *.sqlite*-wal
+
+# Relatórios de cobertura dos testes
+.coverage
+htmlcov/
