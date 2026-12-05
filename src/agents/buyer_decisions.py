@@ -26,6 +26,7 @@ class BuyerSignal(StrEnum):
     POLICY = "policy"
     POLICY_CHANGE = "policy_change"
     ORDER_OUTCOME = "order_outcome"
+    PURCHASE_LIMIT = "purchase_limit"
 
 
 @dataclass(frozen=True)

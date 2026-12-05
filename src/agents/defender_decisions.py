@@ -27,6 +27,7 @@ class DefenderSignal(StrEnum):
     SIMULTANEITY = "simultaneity"
     ORDER_VOLUME = "order_volume"
     STOCK = "stock"
+    FIXED_POLICY = "fixed_policy"
 
 
 class DefenderSignalScope(StrEnum):
@@ -66,7 +67,7 @@ class DefenderDecision:
     signal: DefenderSignal
     justification: str
     signal_scope: DefenderSignalScope | None = None
-    observed_values: dict[str, int] | None = None
+    observed_values: dict[str, int | str] | None = None
 
 
 def summarize_indicators(

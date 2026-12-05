@@ -56,6 +56,15 @@
                                 <label class="form-label" for="rounds">Rodadas</label>
                                 <input class="form-control" type="number" min="1" id="rounds" name="rounds" value="{{ fields.rounds }}" placeholder="Padrão do cenário">
                             </div>
+                            <div class="col-12">
+                                <label class="form-label" for="control">Modo de decisão</label>
+                                <select class="form-select" id="control" name="control">
+                                    {% for mode, label in control_labels.items() %}
+                                        <option value="{{ mode }}"{% if fields.control == mode %} selected{% endif %}>{{ label }}</option>
+                                    {% endfor %}
+                                </select>
+                                <div class="form-text">A defesa fixa mantém a política inicial. A compra fixa propõe a maior quantidade permitida ou aguarda com margem zero.</div>
+                            </div>
                         </div>
                         <button class="btn btn-demo mt-4" type="submit">Criar execução</button>
                     </form>

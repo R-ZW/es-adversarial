@@ -31,6 +31,7 @@
     <dl class="row g-3 mb-4" aria-label="Configuração e progresso">
         <div class="col-6 col-lg-3"><dt>Cenário e semente</dt><dd class="mb-0">{{ scenario_labels[run.session.config.scenario] }} · {{ run.session.config.seed }}</dd></div>
         <div class="col-6 col-lg-3"><dt>Política e estoque iniciais</dt><dd class="mb-0">{{ run.session.config.initial_policy }} · {{ run.session.config.initial_stock }} ingressos</dd></div>
+        <div class="col-6 col-lg-3"><dt>Modo de decisão</dt><dd class="mb-0">{{ control_labels[run.session.config.control] }}</dd></div>
         <div class="col-6 col-lg-3"><dt>Rodadas concluídas</dt><dd class="mb-0">{{ completed_count }} de {{ run.round_limit }}</dd></div>
         <div class="col-6 col-lg-3"><dt>Pedidos registrados</dt><dd class="mb-0">{{ purchase_count }}</dd></div>
     </dl>

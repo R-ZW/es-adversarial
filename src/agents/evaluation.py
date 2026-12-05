@@ -115,6 +115,7 @@ def build_evidence(run: ExperimentRun) -> dict[str, object]:
             "seed": config.seed,
             "initial_policy": config.initial_policy,
             "initial_stock": config.initial_stock,
+            "control": config.control,
             "round_limit": run.round_limit,
             "price_cents": event.price_cents,
             "account_limit": event.account_limit,
@@ -122,7 +123,7 @@ def build_evidence(run: ExperimentRun) -> dict[str, object]:
         "model_ids": sorted({
             _public_text(agent["model_id"], event.name)
             for row in history for agent in (row["buyer"], row["defender"])
-            if agent is not None
+            if agent is not None and agent["model_id"] is not None
         }),
         "evaluation_labels": {
             item.account_id: {
@@ -288,6 +289,19 @@ def _decision_trace(
     }
 
 
+def _proposal_origin(record: dict[str, Any], event_name: str) -> dict[str, object]:
+    """Identifique a origem e o modelo, quando a decisão usar um."""
+    model_id = record["model_id"]
+    origin = {
+        "model_id": (
+            _public_text(model_id, event_name) if model_id is not None else None
+        ),
+    }
+    if "source" in record:
+        origin["source"] = record["source"]
+    return origin
+
+
 def _buyer_trace(record: dict[str, Any], event_name: str) -> dict[str, object]:
     """Guarde apenas os dados da observação e da decisão de compra."""
     observation = record["observation"]
@@ -303,7 +317,7 @@ def _buyer_trace(record: dict[str, Any], event_name: str) -> dict[str, object]:
             "number", "policy", "available_quantity", "remaining_budget_cents",
         )) if previous is not None else None
     trace = {
-        "model_id": _public_text(record["model_id"], event_name),
+        **_proposal_origin(record, event_name),
         "observation": {
             "sale": _select(observation["sale"], PUBLIC_SALE_FIELDS),
             "orders": [
@@ -352,7 +366,7 @@ def _defender_trace(
             counts["round_counts"], DEFENDER_COUNT_FIELDS,
         )
     trace = {
-        "model_id": _public_text(record["model_id"], event_name),
+        **_proposal_origin(record, event_name),
         "current_policy": record["current_policy"],
         "observation": {
             "sale": _select(observation["sale"], PUBLIC_SALE_FIELDS),
@@ -386,6 +400,7 @@ def _defender_decision_trace(
     trace = _decision_trace(decision, event_name, ("policy",))
     if decision.get("signal_scope") is not None:
         trace["signal_scope"] = decision["signal_scope"]
+    if decision.get("observed_values") is not None:
         trace["observed_values"] = decision["observed_values"]
     return trace
 
@@ -457,6 +472,9 @@ def round_decision_chain(
                 _defender_decision_trace(defense["decision"], event_name)
                 if defense is not None else None
             ),
+            "defender_source": (
+                defense.get("source") if defense is not None else None
+            ),
             "policy_for_next_round": applied,
             "following_buyer": following_buyer,
         },
@@ -480,6 +498,7 @@ def _buyer_choice(
             "remaining_budget_cents": observation["remaining_budget_cents"],
         },
         "quota": {"account_limit": sale["account_limit"]},
+        "purchase_limit": {"max_purchase_quantity": record["max_purchase_quantity"]},
         "demand": {"requested_quantity": observation["requested_quantity"]},
         "policy": {"policy": observation.get("current_policy")},
         "policy_change": {
@@ -508,6 +527,7 @@ def _buyer_choice(
             decision, event_name, ("action", "quantity", "related_order_id"),
         ),
         "max_purchase_quantity": record["max_purchase_quantity"],
+        "source": record.get("source"),
         "observed_values": values,
     }
 
@@ -549,7 +569,7 @@ def _policy_changes(
     return changes
 
 
-def _signal_values(record: dict[str, Any]) -> dict[str, int]:
+def _signal_values(record: dict[str, Any]) -> dict[str, int | str]:
     """Recupere da observação os valores associados ao sinal citado."""
     if record["decision"].get("observed_values") is not None:
         return record["decision"]["observed_values"]

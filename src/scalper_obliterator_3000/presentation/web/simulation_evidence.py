@@ -61,6 +61,10 @@ def buyer_evidence(record: dict[str, Any]) -> SignalEvidence:
     decision = record["decision"]
     signal = decision["signal"]
     order_id = decision.get("related_order_id")
+    if signal == "purchase_limit":
+        return SignalEvidence(
+            f"Máximo para esta proposta: {record['max_purchase_quantity']}.",
+        )
     if signal == "policy":
         return SignalEvidence(
             f"Política vigente: {observation['current_policy']}.",
@@ -101,6 +105,10 @@ def defender_evidence(record: dict[str, Any]) -> SignalEvidence:
     observation = record["observation"]
     decision = record["decision"]
     signal = decision["signal"]
+    if signal == "fixed_policy":
+        return SignalEvidence(
+            f"Política inicial configurada: {decision['policy']}.",
+        )
     related = defender_signal_order_ids(record)
     values = decision.get("observed_values")
     if values is not None:

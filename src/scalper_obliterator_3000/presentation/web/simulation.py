@@ -18,7 +18,12 @@ from agents.experiment import (
     start_experiment,
 )
 from agents.rounds import advance_round, next_round_number
-from agents.scenarios import CheckoutPolicy, ExperimentConfig, Scenario
+from agents.scenarios import (
+    CheckoutPolicy,
+    DecisionControl,
+    ExperimentConfig,
+    Scenario,
+)
 
 from ...domain.access import AccessRole
 from .access import AccessPages
@@ -41,6 +46,11 @@ POLICY_LABELS = {
     CheckoutPolicy.D1: "Cota por conta",
     CheckoutPolicy.D2: "Cota e revisão por rede",
     CheckoutPolicy.D3: "Revisão por rede e verificação de titular",
+}
+CONTROL_LABELS = {
+    DecisionControl.NONE: "Dois agentes",
+    DecisionControl.DEFENDER: "Defesa fixa",
+    DecisionControl.BUYER: "Compra fixa",
 }
 
 
@@ -77,6 +87,7 @@ class SimulationPages:
         fields = {
             name: form_text(form, name).strip() for name in (
                 "event_id", "scenario", "policy", "seed", "stock", "rounds",
+                "control",
             )
         }
         try:
@@ -138,6 +149,7 @@ class SimulationPages:
                 "refusal_labels": REFUSAL_LABELS,
                 "scenario_labels": SCENARIO_LABELS,
                 "policy_labels": POLICY_LABELS,
+                "control_labels": CONTROL_LABELS,
                 "buyer_evidence": buyer_evidence,
                 "defender_evidence": defender_evidence,
                 "advance_result": request.query_params.get("resultado"),
@@ -179,9 +191,11 @@ class SimulationPages:
                 "events": read_catalog(self.catalog_database),
                 "scenario_labels": SCENARIO_LABELS,
                 "policy_labels": POLICY_LABELS,
+                "control_labels": CONTROL_LABELS,
                 "fields": fields if fields is not None else {
                     "scenario": Scenario.SHARED_NETWORK, "policy": "D2",
                     "seed": "42", "rounds": "",
+                    "control": DecisionControl.NONE,
                 },
                 "error": error,
             },
@@ -200,6 +214,9 @@ class SimulationPages:
             raise ValueError("Selecione um cenário disponível.")
         if fields["policy"] not in POLICY_LABELS:
             raise ValueError("Selecione D1, D2 ou D3.")
+        control = fields["control"] or DecisionControl.NONE
+        if control not in CONTROL_LABELS:
+            raise ValueError("Selecione um controle experimental disponível.")
         try:
             seed = int(fields["seed"])
         except ValueError as error:
@@ -210,7 +227,7 @@ class SimulationPages:
         )
         config = ExperimentConfig(
             Scenario(fields["scenario"]), seed,
-            CheckoutPolicy(fields["policy"]), stock,
+            CheckoutPolicy(fields["policy"]), stock, DecisionControl(control),
         )
         rounds = (
             positive_integer(fields["rounds"], "O limite de rodadas")

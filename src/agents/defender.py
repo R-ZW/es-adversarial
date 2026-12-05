@@ -23,7 +23,7 @@ from .experiment import PurchaseRecord, RoundRecord
 from .observations import DefenderObservation, observe_defender
 from .round_history import recent_defender_rounds
 from .runtime import groq_model, save_decision_record
-from .scenarios import CheckoutPolicy
+from .scenarios import CheckoutPolicy, DecisionSource
 from .sessions import ExperimentSession
 
 
@@ -33,12 +33,13 @@ class DefenderDecisionRecord:
 
     id: str
     round_number: int
-    model_id: str
+    model_id: str | None
     observation: DefenderObservation
     current_policy: CheckoutPolicy
     indicators: DefenderIndicators
     decision: DefenderDecision
     recent_rounds: tuple[dict[str, object], ...] | None = None
+    source: DecisionSource = DecisionSource.AGENT
 
 
 def decide_defender(

@@ -169,6 +169,31 @@ Abra **Administração → Simulação** e selecione uma execução salva. Na se
 
 Use `uv run python src/main.py export ID_DA_EXECUCAO` para conferir os mesmos vínculos em `rounds[].decision_chain`. Os resumos de memória disponíveis aos agentes aparecem em `recent_rounds` nas execuções criadas com esse recurso. A cadeia das execuções anteriores é reconstruída a partir dos registros salvos.
 
+### Comparar os modos de decisão
+
+Escolha **Modo de decisão** em **Administração → Simulação** ou use `--control` ao iniciar pela CLI.
+
+| Modo | Opção da CLI | Revendedor | Defensor |
+| --- | --- | --- | --- |
+| Dois agentes | `--control none` (padrão) | Decide com o modelo. | Decide com o modelo. |
+| Defesa fixa | `--control defender` | Decide com o modelo. | Mantém a política inicial definida em `--policy`. |
+| Compra fixa | `--control buyer` | Propõe a maior quantidade permitida na própria observação. Aguarda quando a margem é zero. | Decide com o modelo. |
+
+O controle altera a origem da proposta de um papel. A venda continua usando o mesmo orçamento, catálogo, estoque inicial, chegadas, checkout e exportação. A proposta de compra usa a margem observada antes das chegadas da rodada. O checkout aplica as regras ao pedido no momento em que é processado.
+
+Com a chave Groq configurada, carregue os exemplos, obtenha o ID de **Festival de Rua · Demo D2** com `list-events` e inicie as três execuções com a mesma configuração.
+
+```powershell
+$evento = 'COLE_O_ID_DO_EVENTO_D2'
+foreach ($modo in @('none', 'defender', 'buyer')) {
+    uv run python src/main.py start --event $evento --scenario sustained_demand --seed 42 --policy D2 --stock 16 --rounds 4 --steps 2 --control $modo
+}
+```
+
+Para cada ID, confira `uv run python src/main.py history ID_DA_EXECUCAO`. O terminal mostra o modo, as propostas e as políticas registradas por rodada. Em **Administração → Simulação**, abra os mesmos IDs e compare o **Modo de decisão** e a **Cadeia de decisões**. A defesa fixa deve aplicar D2 em todas as rodadas. Na compra fixa, compare a quantidade proposta com a margem de cada rodada. Use `resume ID_DA_EXECUCAO` para avançar e observar a espera se a margem chegar a zero. Nos papéis com agente, compare o sinal registrado com a escolha proposta.
+
+O histórico JSON e a exportação registram `config.control`. A proposta do papel controlado tem `source: "control"` e `model_id: null`. O papel com agente registra `source: "agent"` e o modelo. Retomar um ID usa a configuração já salva. Para comparar outro modo, inicie uma nova venda com os mesmos parâmetros.
+
 ## Análise dos resultados
 
 As duas execuções tiveram quatro rodadas conectadas, D2 inicial, semente 42 e 16 ingressos a R$ 25,00. Cada uma emitiu 13 ingressos em seis pedidos. Os rótulos sintéticos distinguem demanda coordenada de demanda legítima na avaliação. [Definições e denominadores](evidence/README.md#métricas)

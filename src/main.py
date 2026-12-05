@@ -18,7 +18,13 @@ from agents.experiment import (
 )
 from agents.rounds import advance_round
 from agents.runtime import save_decision_record
-from agents.scenarios import CheckoutPolicy, ExperimentConfig, Scenario
+from agents.scenarios import (
+    CheckoutPolicy,
+    DecisionControl,
+    DecisionSource,
+    ExperimentConfig,
+    Scenario,
+)
 
 DEFAULT_DATA = Path(__file__).resolve().parents[1] / "tmp"
 
@@ -48,6 +54,10 @@ def _parser() -> ArgumentParser:
     start.add_argument("--scenario", choices=list(Scenario), required=True)
     start.add_argument("--seed", type=int, default=42)
     start.add_argument("--policy", choices=list(CheckoutPolicy), default="D2")
+    start.add_argument(
+        "--control", choices=list(DecisionControl), default=DecisionControl.NONE,
+        help="Papel com decisão fixa. O padrão usa os dois agentes.",
+    )
     start.add_argument("--stock", type=_positive)
     start.add_argument(
         "--rounds", type=_positive, help="Duração padrão do cenário se omitido.",
@@ -77,12 +87,20 @@ def _print_round(record: RoundRecord) -> None:
     buyer = record["buyer"]
     if buyer is not None:
         action = buyer["decision"]
-        print(f"  Revendedor {action['action']} {action['quantity']} "
+        role = (
+            "Revendedor (controle)" if buyer.get("source") == DecisionSource.CONTROL
+            else "Revendedor"
+        )
+        print(f"  {role} {action['action']} {action['quantity']} "
               f"· {action['justification']}")
     defense = record["defender"]
     if defense is not None:
         proposal = defense["decision"]
-        print(f"  Defensor {proposal['policy']} · {proposal['justification']}")
+        role = (
+            "Defensor (controle)" if defense.get("source") == DecisionSource.CONTROL
+            else "Defensor"
+        )
+        print(f"  {role} {proposal['policy']} · {proposal['justification']}")
     if record["available_after"] is not None:
         print(f"  Estoque final {record['available_after']}")
 
@@ -90,6 +108,7 @@ def _print_round(record: RoundRecord) -> None:
 def _advance(run: ExperimentRun, steps: int | None) -> None:
     """Avance por rodadas inteiras até a parada solicitada ou o limite."""
     print(f"Execução {run.session.id}", flush=True)
+    print(f"Controle experimental · {run.session.config.control}", flush=True)
     count = run.round_limit if steps is None else min(steps, run.round_limit)
     for _ in range(count):
         record = advance_round(run)
@@ -116,6 +135,7 @@ def main() -> int:
             config = ExperimentConfig(
                 Scenario(args.scenario), args.seed,
                 CheckoutPolicy(args.policy), args.stock,
+                DecisionControl(args.control),
             )
             run = start_experiment(
                 events[args.event], config, runs_directory, rounds=args.rounds,
@@ -146,6 +166,7 @@ def main() -> int:
                 }, indent=2, ensure_ascii=False))
             else:
                 print(f"Execução {run.session.id}")
+                print(f"Controle experimental · {run.session.config.control}")
                 for record in history:
                     _print_round(record)
         return 0

@@ -20,6 +20,7 @@ from scalper_obliterator_3000.infrastructure.sqlite_repository import (
 
 from .buyer import decide_buyer
 from .buyer_decisions import BuyerAction
+from .controls import fixed_buyer_decision, fixed_defender_decision
 from .defender import apply_defender_policy, decide_defender
 from .experiment import (
     ExperimentRun,
@@ -32,7 +33,7 @@ from .experiment import (
     save_round,
 )
 from .observations import observe_defender
-from .scenarios import CheckoutPolicy
+from .scenarios import CheckoutPolicy, DecisionControl
 from .sessions import ExperimentSession, SessionParticipant
 
 ROUND_INTERVAL = timedelta(seconds=30)
@@ -149,6 +150,13 @@ def _proposal(
     saved = find_proposal(run, role, number)
     if saved is not None:
         return saved
+    control = session.config.control
+    if role == "buyer" and control is DecisionControl.BUYER:
+        return asdict(fixed_buyer_decision(session, number, history))
+    if role == "defender" and control is DecisionControl.DEFENDER:
+        return asdict(fixed_defender_decision(
+            session, number, history, round_purchases,
+        ))
     try:
         if role == "buyer":
             return asdict(decide_buyer(session, number, history=history))

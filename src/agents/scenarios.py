@@ -47,6 +47,21 @@ class CheckoutPolicy(StrEnum):
         raise ValueError("Os controles observados não correspondem a D1–D3.")
 
 
+class DecisionControl(StrEnum):
+    """Papel que usa uma regra fixa na comparação experimental."""
+
+    NONE = "none"
+    DEFENDER = "defender"
+    BUYER = "buyer"
+
+
+class DecisionSource(StrEnum):
+    """Origem da proposta registrada para um dos papéis."""
+
+    AGENT = "agent"
+    CONTROL = "control"
+
+
 @dataclass(frozen=True)
 class ExperimentConfig:
     """Defina o cenário, a semente e as condições iniciais da venda."""
@@ -55,6 +70,7 @@ class ExperimentConfig:
     seed: int
     initial_policy: CheckoutPolicy = CheckoutPolicy.D2
     initial_stock: int | None = None
+    control: DecisionControl = DecisionControl.NONE
 
     def __post_init__(self) -> None:
         """Normalize a configuração e valide a semente e o estoque."""
@@ -62,6 +78,7 @@ class ExperimentConfig:
         object.__setattr__(
             self, "initial_policy", CheckoutPolicy(self.initial_policy),
         )
+        object.__setattr__(self, "control", DecisionControl(self.control))
         if type(self.seed) is not int:
             raise ValueError("Informe uma semente inteira.")
         if self.initial_stock is not None and (

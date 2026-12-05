@@ -20,6 +20,7 @@ from .experiment import RoundRecord
 from .observations import BuyerObservation, observe_buyer
 from .round_history import recent_buyer_rounds
 from .runtime import groq_model, save_decision_record
+from .scenarios import DecisionSource
 from .sessions import ExperimentSession
 
 
@@ -29,12 +30,13 @@ class BuyerDecisionRecord:
 
     id: str
     round_number: int
-    model_id: str
+    model_id: str | None
     observation: BuyerObservation
     max_purchase_quantity: int
     decision: BuyerDecision
     purchase_limits: PurchaseLimits | None = None
     recent_rounds: tuple[dict[str, object], ...] | None = None
+    source: DecisionSource = DecisionSource.AGENT
 
 
 def decide_buyer(

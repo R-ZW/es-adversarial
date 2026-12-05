@@ -7,6 +7,7 @@
             {% if chain.action %}
                 {{ 'Comprar ' ~ chain.action.quantity if chain.action.action == 'buy' else 'Aguardar' }}
                 · Margem de compra {{ chain.action.max_purchase_quantity }}
+                {% if chain.action.source == 'control' %} · Controle de compra{% endif %}
                 <div class="small">{{ chain.action.justification }} <a href="#buyer-role">Ver sinal citado</a></div>
             {% else %}
                 Aguardando proposta.
@@ -43,6 +44,7 @@
             {% set next = chain.next_decision %}
             {% if next.defender %}
                 {{ 'Manter' if next.defender.policy == record.policy else 'Mudar para' }} {{ next.defender.policy }}
+                {% if next.defender_source == 'control' %} · Controle de defesa{% endif %}
                 {% if not next.policy_for_next_round %} · Aplicação pendente{% endif %}
                 <div class="small">{{ next.defender.justification }}</div>
             {% else %}
