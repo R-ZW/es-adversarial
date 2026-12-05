@@ -11,9 +11,16 @@ permissions:
 
 jobs:
   testes:
-    name: Testes automatizados
-    runs-on: ubuntu-latest
+    name: Testes automatizados (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
     steps:
       - name: Baixar o repositório
         uses: actions/checkout@v7
@@ -39,6 +46,7 @@ jobs:
         run: uv run --with coverage coverage html --skip-empty
 
       - name: Publicar o relatório da cobertura
+        if: runner.os == 'Linux'
         uses: actions/upload-artifact@v7
         with:
           name: cobertura
