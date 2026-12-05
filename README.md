@@ -1,5 +1,7 @@
 # Engenharia de Software Adversarial - Sistema de compra de ingressos
 
+[![Testes](https://github.com/R-ZW/es-adversarial/actions/workflows/testes.yml/badge.svg)](https://github.com/R-ZW/es-adversarial/actions/workflows/testes.yml)
+
 Análise de uma plataforma hipotética de venda de ingressos para diferentes eventos. O trabalho recorta a compra em um evento de alta demanda e examina como um revendedor pode superar o limite de quatro ingressos por conta, além das respostas da plataforma e seus efeitos sobre compradores legítimos.
 
 ## 🆔 Identificação 
@@ -34,6 +36,7 @@ Dois agentes compartilham o checkout de uma venda fictícia. O Revendedor decide
 - [Relatório por rodada a partir das exportações](docs/evidence/relatorio.md)
 - [Contribuições e registros no Git](docs/contribuicoes.md)
 - [Relatório do Trabalho 1](docs/trabalho-1.md)
+- [Executar os testes automatizados](#testes-automatizados)
 
 ---
 
@@ -181,6 +184,16 @@ uv run python src/web.py --mode demo --data-dir tmp/copia-bilheteria
 ```
 
 Confira os eventos no catálogo, os pedidos no histórico e os códigos dos ingressos na carteira. Se houver no modo real um pedido antigo com reserva ainda vigente e verificação fictícia pendente, aguarde a expiração indicada no pedido e faça uma nova compra para passar pela conferência presencial.
+
+### Testes automatizados
+
+A suíte usa o `unittest` da biblioteca padrão e funciona sem chave Groq. Execute o comando abaixo na raiz do repositório. Acrescente `-v` para listar cada teste com a sua descrição.
+
+```sh
+uv run python -m unittest
+```
+
+Na bilheteria, os testes cobrem a cota por conta, a revisão por rede, a verificação de titular, a transferência nominal, a portaria, as credenciais e as sessões da web. Na simulação, conferem os cenários, a validação das propostas dos agentes, a CLI e rodadas conectadas com agentes roteirizados no lugar do modelo. O GitHub Actions executa a suíte no Linux e no Windows a cada push e pull request, mede a cobertura e confere se a bilheteria inicia em modo demonstração.
 
 ### Agentes
 

@@ -184,8 +184,8 @@ class OrderPages:
         order_id = request.path_params["order_id"]
         try:
             order = self.checkout.get_order(account_id, order_id)
-        except ValueError as error:
-            raise HTTPException(404, str(error)) from error
+        except ValueError as lookup_error:
+            raise HTTPException(404, str(lookup_error)) from lookup_error
         event, _ = self._open_sales()[order.request.sale_id]
         tickets = self.tickets.list_order_tickets(account_id, order_id)
         return self.access.page(

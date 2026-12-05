@@ -9,6 +9,10 @@ from starlette.applications import Starlette
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 from starlette.middleware import Middleware
+from starlette.middleware.base import (
+    BaseHTTPMiddleware,
+    RequestResponseEndpoint,
+)
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.requests import Request
 from starlette.responses import RedirectResponse, Response
@@ -50,6 +54,23 @@ def database_path(mode: WebMode, data_directory: Path) -> Path:
         else "ticketing.sqlite3"
     )
     return data_directory / database_name
+
+
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "same-origin",
+}
+
+
+async def add_security_headers(
+    request: Request, call_next: RequestResponseEndpoint,
+) -> Response:
+    """Acrescente os cabeçalhos de segurança a todas as respostas."""
+    response = await call_next(request)
+    for name, value in SECURITY_HEADERS.items():
+        response.headers.setdefault(name, value)
+    return response
 
 
 def create_app(
@@ -337,6 +358,7 @@ def create_app(
             SessionExpired: access.expired_error,
         },
         middleware=[
+            Middleware(BaseHTTPMiddleware, dispatch=add_security_headers),
             Middleware(
                 TrustedHostMiddleware,
                 allowed_hosts=["127.0.0.1", "localhost", *allowed_hosts],
