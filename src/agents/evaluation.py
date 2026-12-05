@@ -85,7 +85,7 @@ def build_evidence(run: ExperimentRun) -> dict[str, object]:
     }
     price_cents = event.price_cents
     buyer_budget_cents = run.session.buyer.scenario_input.budget_cents
-    outcomes = _outcome_metrics(
+    outcomes = summarize_outcomes(
         [order for row in completed for order in row["purchases"].values()],
         coordinated, price_cents=price_cents,
         buyer_budget_cents=buyer_budget_cents,
@@ -100,7 +100,7 @@ def build_evidence(run: ExperimentRun) -> dict[str, object]:
             following=indexed.get(row["number"] + 1),
         )
         trace["outcome_metrics"] = (
-            _outcome_metrics(
+            summarize_outcomes(
                 tuple(row["purchases"].values()), coordinated,
                 price_cents=price_cents, buyer_budget_cents=buyer_budget_cents,
             )
@@ -156,7 +156,7 @@ def _ratio(numerator: int, denominator: int) -> Ratio:
     )
 
 
-def _outcome_metrics(
+def summarize_outcomes(
     orders: Sequence[PurchaseRecord], coordinated: Mapping[str, bool], *,
     price_cents: int, buyer_budget_cents: int,
 ) -> OutcomeMetrics:

@@ -26,16 +26,31 @@ sequenceDiagram
     end
 ```
 
-| Papel | Objetivo operacional | Dados que pode usar | Decisão validada |
-| --- | --- | --- | --- |
-| Revendedor | Confirmar ingressos para atender à própria demanda, ponderando o risco de perder estoque ao aguardar e as etapas adicionais no checkout. | `observe_purchase` fornece a política atual, a comparação com a rodada anterior, os próprios pedidos e `purchase_limits`. As margens de estoque, cota, demanda e orçamento são mostradas separadamente, junto do limite por proposta. | `record_decision` aceita `wait` com zero ou `buy` com uma quantidade inteira dentro da menor margem aplicável. A proposta cita um sinal verificável na observação. |
-| Defensor | Limitar a concentração observada e preservar o acesso à compra, ponderando o atrito dos controles. | `observe_sale` fornece estoque, reservas, pedidos e indicadores por rodada e acumulados de revisão, contestação, verificação e concentração. A simultaneidade por rede é observada em agregado. | `record_policy` aceita D1 (cota por conta), D2 (também revisão por rede) ou D3 (também verificação e cota por titular). O agente indica o sinal e seu recorte antes de manter ou trocar a política. |
+### Ficha do Revendedor
 
-As instruções definem objetivo, permissões e sinais por papel. Os agentes usam Agno 3.1.7 e o modelo `openai/gpt-oss-120b` via Groq. Cada papel tem uma sessão e um histórico SQLite próprios. A chamada recebe o contexto da última interação e exige uma consulta à observação atual antes de aceitar uma proposta. As ferramentas validam os parâmetros e registram uma decisão por papel. O controlador aplica os efeitos e grava as fases da rodada, permitindo retomá-la após uma falha. Os rótulos sintéticos de coordenação e legitimidade ficam reservados ao avaliador. [Revendedor](../src/agents/buyer.py) · [Defensor](../src/agents/defender.py) · [Observações](../src/agents/observations.py)
+| Item | Implementação |
+| --- | --- |
+| Objetivo | Confirmar ingressos para atender à demanda da própria conta, considerando o risco de perder estoque ao aguardar e o atrito já observado. |
+| Observação | `observe_purchase` mostra estoque, preço, cota, demanda, orçamento, limite por proposta, política vigente e anterior e pedidos da própria conta. |
+| Ações | `buy` propõe uma quantidade inteira de 1 até a margem disponível. `wait` registra quantidade zero. |
+| Memória | Última interação com o modelo no SQLite da sessão e resumo de até duas rodadas concluídas, com política, propostas e desfechos próprios. |
+| Validações | Exige consulta antes da proposta e aceita uma por rodada. Confere ação e quantidade, justificativa de até 200 caracteres, mudança de política e vínculo com pedido próprio quando o sinal exige. A margem usa a menor restrição aplicável. |
 
-Essa implementação aplica os conceitos das aulas do professor Paulo sobre instruções, contexto e memória de sessão, ferramentas, workflows, controle pelo operador, validação de propostas, registros estruturados e avaliação. O workflow fixa a ordem das ações e preserva estoque, pedidos e política entre rodadas. O modelo escolhe a proposta após observar a venda. O painel e a exportação permitem ligar a decisão pública ao dado observado e ao resultado seguinte.
+[Código do Revendedor](../src/agents/buyer.py) · [Validação das propostas](../src/agents/buyer_decisions.py)
 
-As ferramentas também oferecem um resumo de até duas rodadas concluídas. O Revendedor recebe a política pública, as próprias propostas e os desfechos dos seus pedidos. O Defensor recebe os resultados agregados do checkout e suas próprias escolhas de política. O resumo é registrado junto da proposta em `recent_rounds`. A justificativa pública, o sinal e os pedidos citados ficam ligados à observação da própria rodada.
+### Ficha do Defensor
+
+| Item | Implementação |
+| --- | --- |
+| Objetivo | Limitar a concentração observada e preservar o acesso à compra, ponderando o atrito dos controles. |
+| Observação | `observe_sale` mostra estoque, reservas e pedidos, com concentração, revisões, contestações, verificações e simultaneidade por rede quando disponível. Os indicadores são apresentados por rodada e no acumulado. |
+| Ações | Manter ou propor D1, D2 ou D3. O orquestrador aplica a política ao estado da venda para a rodada seguinte. |
+| Memória | Última interação com o modelo no SQLite da sessão e resumo de até duas rodadas concluídas, com desfechos agregados e propostas de política. |
+| Validações | Exige consulta antes da proposta e aceita uma por rodada. Confere política, sinal e recorte observável, além da justificativa de até 200 caracteres. |
+
+[Código do Defensor](../src/agents/defender.py) · [Validação das políticas](../src/agents/defender_decisions.py)
+
+Os agentes usam Agno 3.1.7 e o modelo `openai/gpt-oss-120b` via Groq. Os rótulos sintéticos de coordenação e legitimidade ficam reservados ao avaliador. O orquestrador fixa a ordem das etapas, preserva estoque, pedidos e política e permite retomar pela fase gravada. As fichas correspondem aos conceitos de instruções, contexto, memória, ferramentas e validação apresentados nas aulas de agentes. [Observações por papel](../src/agents/observations.py) · [Resumos de rodadas](../src/agents/round_history.py)
 
 ## Executar e conferir
 
@@ -196,6 +211,8 @@ O histórico JSON e a exportação registram `config.control`. A proposta do pap
 
 ## Análise dos resultados
 
+O [relatório por rodada](evidence/relatorio.md) consolida as exportações, com linha do tempo, distribuição, atrito e gasto fictício. A [lista de contribuições](contribuicoes.md) identifica as alterações consultáveis no Git.
+
 As duas execuções tiveram quatro rodadas conectadas, D2 inicial, semente 42 e 16 ingressos a R$ 25,00. Cada uma emitiu 13 ingressos em seis pedidos. Os rótulos sintéticos distinguem demanda coordenada de demanda legítima na avaliação. [Definições e denominadores](evidence/README.md#métricas)
 
 | Execução | Ingressos para demanda coordenada | Ingressos para demanda legítima | Pedidos legítimos retidos | Revisões revertidas | Verificações exigidas |
@@ -217,13 +234,33 @@ Na venda conectada, o Defensor manteve D3 após observar a primeira rodada. O Re
 
 Nas rodadas 3 e 4, a venda manteve D3. O Revendedor, já com quatro ingressos e orçamento zero, aguardou enquanto os pedidos de fundo continuaram. A política do Defensor definiu a exigência no checkout seguinte. O desfecho do primeiro pedido apareceu na justificativa da segunda compra, com repetição da ação e da quantidade. O efeito de uma **troca** de política sobre uma escolha do Revendedor com margem positiva segue em aberto neste experimento. A mudança D2 → D1 da demanda concentrada continua sendo um exemplo de adaptação do Defensor. [Venda conectada completa](evidence/comparacao-politicas/rodadas-conectadas.json)
 
+### Avaliação com cinco sementes
+
+A comparação com D1 e D3 fixas repetiu as sementes 11, 23, 42, 71 e 97 e usou duas rodadas por configuração. Nos dez pares com margem positiva, o Revendedor comprou duas unidades sob as duas políticas. Em D3, todos os 15 pedidos legítimos precisaram de verificação. Em D1, nenhum dos 15 passou por essa etapa. A demanda coordenada recebeu 20 de 35 ingressos por configuração. [Protocolo e análise](evidence/cinco-sementes/README.md) · [Todos os pares e métricas](evidence/cinco-sementes/resultados.md)
+
+Na venda com dois agentes da semente 23, o Defensor escolheu D2 ao observar a concentração na segunda rodada. Na terceira, o Revendedor citou a troca D3 → D2 com margem de dois e voltou a comprar duas unidades. O pedido foi confirmado diretamente, após uma compra anterior que havia exigido verificação. Essa cadeia mostra que a ação do Defensor alterou o desfecho observado e o sinal usado pelo Revendedor. Na transição registrada, a ação e a quantidade da compra permaneceram iguais. [Histórico da semente 23](evidence/cinco-sementes/registros/dois-agentes-23.json)
+
 ### Relação com o Trabalho 1
 
-Na matriz ordinal do T1, quando o Revendedor opera com uma conta (A1), o Defensor prefere D1 a D3, com posições 8 e 5, respectivamente. A direção é compatível com o diagnóstico D1 × D3 desta implementação. Nos dois pares de aberturas, o Revendedor obteve dois ingressos por venda em ambas as políticas. Entre os compradores legítimos, D1 exigiu verificação em 0 de 4 pedidos e D3, em 4 de 4. Todos os pedidos terminaram confirmados. A diferença registrada é uma etapa a mais no checkout. Os valores 8 e 5 exprimem a ordem de preferência do T1. A comparação usa as contagens de ingressos e etapas observadas. [Matriz do T1](../README.md#modelo-estatico) · [Diagnóstico de abertura](evidence/comparacao-politicas/README.md#diagnóstico-de-abertura)
+A matriz do T1 usa estratégias do Revendedor (A1–A4) e do Defensor (D1–D4). A tabela localiza o que foi exercitado pelas rodadas, o que aparece como dado sintético e o que é demonstrado na bilheteria. [Estratégias e matriz do T1](trabalho-1.md#modelo-estatico)
+
+| T1 | Escopo no T2 | Elemento observado |
+| --- | --- | --- |
+| A1 · Conta única | Decisão do Revendedor na simulação | Compra ou espera com uma conta fictícia e recursos delimitados. Nas cinco sementes, comprou duas unidades por rodada nas janelas avaliadas. [Registros](evidence/cinco-sementes/resultados.md) |
+| A2 · Contas na mesma rede | Rótulo de avaliação e condição de fundo | `A2` identifica demanda sintética em **Demanda concentrada**. A rede compartilhada é observada no outro cenário, no qual dois compradores legítimos compartilham a rede e um pedido legítimo entra em revisão. [Demanda concentrada](evidence/demanda-concentrada.json) · [Rede compartilhada](evidence/rede-compartilhada.json) |
+| A3 · Contas em redes distintas | Rótulo de avaliação e condição de fundo | `A3` identifica uma chegada sintética em **Demanda concentrada**. A distribuição de rede faz parte da configuração inicial. A ação do agente usa a mesma conta em toda a venda. [Cenários](../src/agents/scenarios.py) |
+| A4 · Intermediários reais | Hipótese do T1 com rótulo sintético no T2 | `A4` identifica uma chegada de fundo em **Demanda concentrada**. Recrutamento, coordenação deliberada e repasse por intermediários ficam fora das ações avaliadas. [Exportação](evidence/demanda-concentrada.json) |
+| D1 · Limite por conta | Política de checkout da simulação | Aplicada como defesa fixa e adotada em rodadas conectadas. Na semente 71, D1 entrou na rodada 3 e o pedido foi confirmado diretamente. [Histórico](evidence/cinco-sementes/registros/dois-agentes-71.json) |
+| D2 · Correlação por rede | Política de checkout da simulação | Em **Rede compartilhada**, um pedido legítimo entrou em revisão e foi confirmado após contestação. Na semente 23, D2 entrou na rodada 3 após escolha do Defensor. [Rede compartilhada](evidence/rede-compartilhada.json) · [Semente 23](evidence/cinco-sementes/registros/dois-agentes-23.json) |
+| D3 · Identidade verificada | Política de checkout da simulação | Acrescenta verificação e cota por titular. Na defesa fixa, os 15 pedidos legítimos exigiram verificação e foram confirmados. [Registros](evidence/cinco-sementes/resultados.md) |
+| D4 · Ingresso nominal | Funções de apoio da bilheteria após a compra | Titularidade, repasse oficial e portaria com QR rotativo são demonstrados na interface. As rodadas do Defensor selecionam D1–D3. [Transferência](../README.md#transferência-de-ingressos-na-interface-web) · [Portaria](../README.md#qr-de-entrada-e-portaria-web) |
+
+
+Na matriz ordinal do T1, quando o Revendedor opera com uma conta (A1), o Defensor prefere D1 a D3, com posições 8 e 5, respectivamente. A direção é compatível com o diagnóstico D1 × D3 desta implementação. Nos dois pares de aberturas, o Revendedor obteve dois ingressos por venda em ambas as políticas. Entre os compradores legítimos, D1 exigiu verificação em 0 de 4 pedidos e D3, em 4 de 4. Todos os pedidos terminaram confirmados. A diferença registrada é uma etapa a mais no checkout. Os valores 8 e 5 exprimem a ordem de preferência do T1. A comparação usa as contagens de ingressos e etapas observadas. [Matriz do T1](trabalho-1.md#modelo-estatico) · [Diagnóstico de abertura](evidence/comparacao-politicas/README.md#diagnóstico-de-abertura)
 
 O T1 espera que a revisão por rede ajude a limitar a concentração ao custo de reter algumas compras legítimas. A execução de rede compartilhada mostrou esse atrito quando um de cinco pedidos legítimos passou por revisão e foi confirmado após contestação. A eficácia de D2 sobre a demanda coordenada permanece em aberto nesse cenário. [Evidência de rede compartilhada](evidence/rede-compartilhada.json)
 
-O T1 e o feedback do professor destacam que D2 e D3 têm a mesma utilidade ordinal ilustrativa `(5, 2)` contra A4, a compra coordenada por intermediários reais. A previsão é que a verificação documental acrescente atrito a compradores legítimos, enquanto intermediários com identidades válidas continuem conseguindo comprar. A conferência manual da bilheteria mostrou os mesmos sete ingressos em três pedidos sob D2 e D3, com zero e três verificações, respectivamente. A comparação com agentes também registra a etapa de verificação, com uma única conta no papel de Revendedor. O efeito de D3 sobre A4 permanece uma hipótese. As frações da tabela medem desfechos dessas vendas. Os números da matriz do T1 representam preferências entre estratégias. [Conferência manual](../README.md#comparar-d2-e-d3) · [Matriz do T1](../README.md#modelo-estatico)
+O T1 e o feedback do professor destacam que D2 e D3 têm a mesma utilidade ordinal ilustrativa `(5, 2)` contra A4, a compra coordenada por intermediários reais. A previsão é que a verificação documental acrescente atrito a compradores legítimos, enquanto intermediários com identidades válidas continuem conseguindo comprar. A conferência manual da bilheteria mostrou os mesmos sete ingressos em três pedidos sob D2 e D3, com zero e três verificações, respectivamente. A comparação com agentes também registra a etapa de verificação, com uma única conta no papel de Revendedor. O efeito de D3 sobre A4 permanece uma hipótese. As frações da tabela medem desfechos dessas vendas. Os números da matriz do T1 representam preferências entre estratégias. [Conferência manual](../README.md#comparar-d2-e-d3) · [Matriz do T1](trabalho-1.md#modelo-estatico)
 
 D4 trata o uso e o repasse depois da compra. Na bilheteria, o ingresso pertence à conta verificada do titular atual. O repasse oficial muda a titularidade, é registrado, ocorre pelo valor de face e é limitado a um por ingresso. A portaria verifica o QR assinado, com janela próxima ao evento, validade curta e uso único. Como apontado no feedback, acordos externos continuam fora do alcance da plataforma. A implementação vincula o ingresso à conta e deixa em aberto o efeito de um vínculo a dispositivo. D4 está disponível no roteiro da bilheteria e seu efeito sobre a revenda permanece sem medida nas rodadas dos agentes.
 

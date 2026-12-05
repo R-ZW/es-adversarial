@@ -4,6 +4,25 @@ As duas execuções de referência usam uma venda fictícia de 16 ingressos a R$
 
 A avaliação complementar usa o cenário **Demanda em várias rodadas**. Ela reúne a comparação entre aberturas sob D1 e D3 e uma nova venda com decisões dos dois agentes ao longo das rodadas. [Protocolo e registros da comparação](comparacao-politicas/README.md)
 
+O cenário **Demanda em seis rodadas** sustenta uma segunda comparação, com cinco sementes em cada configuração. O protocolo separa as duas rodadas sob D1 e D3 fixas das sequências em que o Defensor pode mudar de política. [Avaliação com cinco sementes](cinco-sementes/README.md)
+
+## Gerar o relatório localmente
+
+O [relatório das rodadas](relatorio.md) reúne as 22 exportações disponíveis. Consulte a linha do tempo para localizar mudanças de política, depois use o identificador de execução para encontrar ações, sinais, desfechos e os denominadores das medidas. A lista final liga cada linha ao JSON de origem.
+
+Na raiz do repositório, informe um ou mais arquivos de exportação ao comando `report`. Ele lê os esquemas 1 e 2 e gera Markdown. Para imprimir no terminal, omita `--output`. O comando usa somente os JSONs informados, sem a chave Groq.
+
+```powershell
+uv run python src/main.py report docs/evidence/rede-compartilhada.json --output tmp/relatorio-rede.md
+
+$exportacoes = @(Get-ChildItem -LiteralPath docs/evidence -Recurse -Filter '*.json' |
+    Where-Object Name -notin 'protocolo.json', 'execucoes.json' |
+    Sort-Object FullName | ForEach-Object FullName)
+uv run python src/main.py report @exportacoes --output docs/evidence/relatorio.md
+```
+
+A segunda chamada reproduz o relatório consolidado. O manifesto e o protocolo são documentos complementares. As janelas e as condições experimentais estão descritas no [diagnóstico controlado](comparacao-politicas/README.md) e na [avaliação com cinco sementes](cinco-sementes/README.md).
+
 ## Métricas
 
 O esquema 2 inclui `outcome_metrics` no total da execução e em cada rodada concluída. Em rodadas pendentes, `outcome_metrics` aparece como `null`. A tabela reúne as medidas sem combinar distribuição, custo e atrito em uma pontuação única. Cada razão informa `numerator`, `denominator` e `ratio`. Quando o denominador é zero, `ratio` vale `null`, o que representa ausência de amostra.
@@ -25,7 +44,7 @@ O esquema 2 inclui `outcome_metrics` no total da execução e em cada rodada con
 
 Revisão, contestação e verificação representam etapas simuladas no checkout. Um mesmo pedido pode passar por mais de uma etapa. A recusa é o desfecho final do pedido. As proporções registram frequência de atrito. A execução não mede o tempo de atendimento, o esforço documental ou o lucro de revenda. Na visão por rodada, o pagamento informa a parcela do orçamento inicial usada naquela rodada.
 
-Para obter o esquema 2 de uma execução salva localmente, use `uv run python src/main.py export ID_DA_EXECUCAO --output tmp/evidencia-v2.json`. Os arquivos de referência desta pasta registram o esquema original.
+Para obter o esquema 2 de uma execução salva localmente, use `uv run python src/main.py export ID_DA_EXECUCAO --output tmp/evidencia-v2.json`. As duas execuções de referência e o diagnóstico inicial D1 × D3 usam o esquema original. O lote com cinco sementes usa o esquema 2.
 
 ### Medidas do esquema original
 

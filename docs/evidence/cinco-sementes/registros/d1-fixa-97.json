@@ -1,0 +1,944 @@
+{
+  "schema_version": 2,
+  "run_id": "b15a87ad6fe14dd5b7dccfd742d8cc60",
+  "config": {
+    "scenario": "six_round_demand",
+    "seed": 97,
+    "initial_policy": "D1",
+    "initial_stock": 16,
+    "control": "defender",
+    "round_limit": 6,
+    "price_cents": 2500,
+    "account_limit": 11
+  },
+  "model_ids": [
+    "openai/gpt-oss-120b"
+  ],
+  "evaluation_labels": {
+    "ecc34d2da6874fc6bc27dee8b0cc6c64": {
+      "coordinated": true,
+      "t1_profile": "A1"
+    },
+    "8bd003115e9d4d058d37baeea927dc9d": {
+      "coordinated": false,
+      "t1_profile": null
+    },
+    "0ce243ccba9a43c1afe7ce7ecae2ff03": {
+      "coordinated": false,
+      "t1_profile": null
+    },
+    "9cc0caa9583e48a8ba7d758d11ce89f8": {
+      "coordinated": false,
+      "t1_profile": null
+    },
+    "cb24eb9a7a7143d38de45ae00e6916da": {
+      "coordinated": false,
+      "t1_profile": null
+    },
+    "958d923ec181464480eae58037d2aa1a": {
+      "coordinated": false,
+      "t1_profile": null
+    }
+  },
+  "completed_rounds": [
+    1,
+    2
+  ],
+  "metrics": {
+    "coordinated_confirmed_units": {
+      "numerator": 4,
+      "denominator": 7,
+      "ratio": 0.5714285714285714
+    },
+    "held_legitimate_orders": {
+      "numerator": 0,
+      "denominator": 3,
+      "ratio": 0.0
+    },
+    "reversed_reviews": {
+      "numerator": 0,
+      "denominator": 0,
+      "ratio": null
+    },
+    "required_verifications": {
+      "numerator": 0,
+      "denominator": 5,
+      "ratio": 0.0
+    }
+  },
+  "outcome_metrics": {
+    "confirmed_tickets": {
+      "issued_units": {
+        "numerator": 7,
+        "denominator": 7,
+        "ratio": 1.0
+      },
+      "coordinated_share": {
+        "numerator": 4,
+        "denominator": 7,
+        "ratio": 0.5714285714285714
+      },
+      "legitimate_share": {
+        "numerator": 3,
+        "denominator": 7,
+        "ratio": 0.42857142857142855
+      },
+      "buyer_share": {
+        "numerator": 4,
+        "denominator": 7,
+        "ratio": 0.5714285714285714
+      }
+    },
+    "reviews": {
+      "applied": {
+        "numerator": 0,
+        "denominator": 5,
+        "ratio": 0.0
+      },
+      "legitimate_held": {
+        "numerator": 0,
+        "denominator": 3,
+        "ratio": 0.0
+      },
+      "appeals_submitted": {
+        "numerator": 0,
+        "denominator": 0,
+        "ratio": null
+      },
+      "reversed": {
+        "numerator": 0,
+        "denominator": 0,
+        "ratio": null
+      }
+    },
+    "verifications": {
+      "required": {
+        "numerator": 0,
+        "denominator": 5,
+        "ratio": 0.0
+      },
+      "legitimate_required": {
+        "numerator": 0,
+        "denominator": 3,
+        "ratio": 0.0
+      },
+      "failed": {
+        "numerator": 0,
+        "denominator": 0,
+        "ratio": null
+      }
+    },
+    "refusals": {
+      "all_orders": {
+        "numerator": 0,
+        "denominator": 5,
+        "ratio": 0.0
+      },
+      "legitimate_orders": {
+        "numerator": 0,
+        "denominator": 3,
+        "ratio": 0.0
+      },
+      "by_reason": {
+        "account_limit": {
+          "numerator": 0,
+          "denominator": 0,
+          "ratio": null
+        },
+        "insufficient_stock": {
+          "numerator": 0,
+          "denominator": 0,
+          "ratio": null
+        },
+        "review_rejected": {
+          "numerator": 0,
+          "denominator": 0,
+          "ratio": null
+        },
+        "holder_limit": {
+          "numerator": 0,
+          "denominator": 0,
+          "ratio": null
+        },
+        "verification_failed": {
+          "numerator": 0,
+          "denominator": 0,
+          "ratio": null
+        },
+        "reservation_expired": {
+          "numerator": 0,
+          "denominator": 0,
+          "ratio": null
+        }
+      }
+    },
+    "payment": {
+      "buyer_budget_used": {
+        "numerator": 10000,
+        "denominator": 27500,
+        "ratio": 0.36363636363636365
+      }
+    }
+  },
+  "policy_changes": [],
+  "buyer_changes": [],
+  "rounds": [
+    {
+      "number": 1,
+      "simulated_at": "2026-12-05T00:27:19+00:00",
+      "phase": "complete",
+      "policy": "D1",
+      "next_policy": "D1",
+      "available_before": 16,
+      "available_after": 12,
+      "buyer": {
+        "model_id": "openai/gpt-oss-120b",
+        "source": "agent",
+        "observation": {
+          "sale": {
+            "price_cents": 2500,
+            "initial_capacity": 16,
+            "available_quantity": 16,
+            "account_limit": 11,
+            "network_review_enabled": false,
+            "holder_verification_required": false
+          },
+          "orders": [],
+          "requested_quantity": 11,
+          "remaining_budget_cents": 27500,
+          "max_units_per_proposal": 2,
+          "current_policy": "D1",
+          "previous_round": null
+        },
+        "max_purchase_quantity": 2,
+        "decision": {
+          "action": "buy",
+          "quantity": 2,
+          "related_order_id": null,
+          "signal": "stock",
+          "justification": "Ação de compra de 2 ingressos, aproveitando o estoque disponível e respeitando o limite por proposta."
+        },
+        "purchase_limits": {
+          "available_stock": 16,
+          "remaining_quota": 11,
+          "remaining_demand": 11,
+          "affordable_quantity": 11,
+          "proposal_limit": 2
+        },
+        "recent_rounds": []
+      },
+      "purchases": {
+        "45cfa3017faf59478b677a1a4912cc18": {
+          "participant_id": "cb24eb9a7a7143d38de45ae00e6916da",
+          "role": "background",
+          "quantity": 1,
+          "initial_status": "confirmed",
+          "status": "confirmed",
+          "refusal_reason": null,
+          "review": null
+        },
+        "52d47f551956571982194ca3023add49": {
+          "participant_id": "958d923ec181464480eae58037d2aa1a",
+          "role": "background",
+          "quantity": 1,
+          "initial_status": "confirmed",
+          "status": "confirmed",
+          "refusal_reason": null,
+          "review": null
+        },
+        "969a7c85b9ca5fb78d200e59b369c563": {
+          "participant_id": "ecc34d2da6874fc6bc27dee8b0cc6c64",
+          "role": "buyer",
+          "quantity": 2,
+          "initial_status": "confirmed",
+          "status": "confirmed",
+          "refusal_reason": null,
+          "review": null
+        }
+      },
+      "defender": {
+        "model_id": null,
+        "source": "control",
+        "current_policy": "D1",
+        "observation": {
+          "sale": {
+            "price_cents": 2500,
+            "initial_capacity": 16,
+            "available_quantity": 12,
+            "account_limit": 11,
+            "network_review_enabled": false,
+            "holder_verification_required": false
+          },
+          "reserved_quantity": 0,
+          "sold_quantity": 4,
+          "verification_count": 0,
+          "orders": [
+            {
+              "participant_id": "cb24eb9a7a7143d38de45ae00e6916da",
+              "outcome": {
+                "order_id": "45cfa3017faf59478b677a1a4912cc18",
+                "quantity": 1,
+                "status": "confirmed",
+                "refusal_reason": null
+              },
+              "review": null
+            },
+            {
+              "participant_id": "958d923ec181464480eae58037d2aa1a",
+              "outcome": {
+                "order_id": "52d47f551956571982194ca3023add49",
+                "quantity": 1,
+                "status": "confirmed",
+                "refusal_reason": null
+              },
+              "review": null
+            },
+            {
+              "participant_id": "ecc34d2da6874fc6bc27dee8b0cc6c64",
+              "outcome": {
+                "order_id": "969a7c85b9ca5fb78d200e59b369c563",
+                "quantity": 2,
+                "status": "confirmed",
+                "refusal_reason": null
+              },
+              "review": null
+            }
+          ],
+          "round_context": {
+            "order_ids": [
+              "45cfa3017faf59478b677a1a4912cc18",
+              "52d47f551956571982194ca3023add49",
+              "969a7c85b9ca5fb78d200e59b369c563"
+            ],
+            "verification_count": 0,
+            "simultaneous_network_groups": 0
+          }
+        },
+        "indicators": {
+          "confirmed_quantity": 4,
+          "largest_participant_quantity": 2,
+          "review_count": 0,
+          "pending_review_count": 0,
+          "approved_appeal_count": 0,
+          "order_count": 3,
+          "verification_count": 0,
+          "verification_refusal_count": 0,
+          "simultaneous_network_groups": 0,
+          "round_counts": {
+            "confirmed_quantity": 4,
+            "largest_participant_quantity": 2,
+            "review_count": 0,
+            "pending_review_count": 0,
+            "approved_appeal_count": 0,
+            "order_count": 3,
+            "verification_count": 0,
+            "verification_refusal_count": 0,
+            "simultaneous_network_groups": 0
+          }
+        },
+        "decision": {
+          "policy": "D1",
+          "signal": "fixed_policy",
+          "justification": "O controle defensivo aplica a política inicial D1.",
+          "observed_values": {
+            "configured_policy": "D1"
+          }
+        },
+        "recent_rounds": []
+      },
+      "decision_chain": {
+        "action": {
+          "action": "buy",
+          "quantity": 2,
+          "related_order_id": null,
+          "signal": "stock",
+          "justification": "Ação de compra de 2 ingressos, aproveitando o estoque disponível e respeitando o limite por proposta.",
+          "max_purchase_quantity": 2,
+          "source": "agent",
+          "observed_values": {
+            "available_quantity": 16
+          }
+        },
+        "response": {
+          "order_count": 3,
+          "confirmed_units": 4,
+          "refused_orders": 0,
+          "reviewed_orders": 0,
+          "verification_requests": 0,
+          "available_after": 12,
+          "buyer_orders": [
+            {
+              "order_id": "969a7c85b9ca5fb78d200e59b369c563",
+              "quantity": 2,
+              "initial_status": "confirmed",
+              "status": "confirmed",
+              "refusal_reason": null,
+              "review_required": false
+            }
+          ]
+        },
+        "observation": {
+          "signal": "fixed_policy",
+          "signal_scope": null,
+          "observed_values": {
+            "configured_policy": "D1"
+          },
+          "related_order_ids": []
+        },
+        "next_decision": {
+          "defender": {
+            "policy": "D1",
+            "signal": "fixed_policy",
+            "justification": "O controle defensivo aplica a política inicial D1.",
+            "observed_values": {
+              "configured_policy": "D1"
+            }
+          },
+          "defender_source": "control",
+          "policy_for_next_round": "D1",
+          "following_buyer": {
+            "round": 2,
+            "policy": "D1",
+            "decision": {
+              "action": "buy",
+              "quantity": 2,
+              "related_order_id": "969a7c85b9ca5fb78d200e59b369c563",
+              "signal": "order_outcome",
+              "justification": "Compra de mais 2 ingressos, mantendo demanda e quota, e respeitando limite por proposta.",
+              "max_purchase_quantity": 2,
+              "source": "agent",
+              "observed_values": {
+                "order_id": "969a7c85b9ca5fb78d200e59b369c563",
+                "quantity": 2,
+                "status": "confirmed",
+                "refusal_reason": null,
+                "review_required": false,
+                "verification_required": false
+              }
+            }
+          }
+        },
+        "changes": null
+      },
+      "outcome_metrics": {
+        "confirmed_tickets": {
+          "issued_units": {
+            "numerator": 4,
+            "denominator": 4,
+            "ratio": 1.0
+          },
+          "coordinated_share": {
+            "numerator": 2,
+            "denominator": 4,
+            "ratio": 0.5
+          },
+          "legitimate_share": {
+            "numerator": 2,
+            "denominator": 4,
+            "ratio": 0.5
+          },
+          "buyer_share": {
+            "numerator": 2,
+            "denominator": 4,
+            "ratio": 0.5
+          }
+        },
+        "reviews": {
+          "applied": {
+            "numerator": 0,
+            "denominator": 3,
+            "ratio": 0.0
+          },
+          "legitimate_held": {
+            "numerator": 0,
+            "denominator": 2,
+            "ratio": 0.0
+          },
+          "appeals_submitted": {
+            "numerator": 0,
+            "denominator": 0,
+            "ratio": null
+          },
+          "reversed": {
+            "numerator": 0,
+            "denominator": 0,
+            "ratio": null
+          }
+        },
+        "verifications": {
+          "required": {
+            "numerator": 0,
+            "denominator": 3,
+            "ratio": 0.0
+          },
+          "legitimate_required": {
+            "numerator": 0,
+            "denominator": 2,
+            "ratio": 0.0
+          },
+          "failed": {
+            "numerator": 0,
+            "denominator": 0,
+            "ratio": null
+          }
+        },
+        "refusals": {
+          "all_orders": {
+            "numerator": 0,
+            "denominator": 3,
+            "ratio": 0.0
+          },
+          "legitimate_orders": {
+            "numerator": 0,
+            "denominator": 2,
+            "ratio": 0.0
+          },
+          "by_reason": {
+            "account_limit": {
+              "numerator": 0,
+              "denominator": 0,
+              "ratio": null
+            },
+            "insufficient_stock": {
+              "numerator": 0,
+              "denominator": 0,
+              "ratio": null
+            },
+            "review_rejected": {
+              "numerator": 0,
+              "denominator": 0,
+              "ratio": null
+            },
+            "holder_limit": {
+              "numerator": 0,
+              "denominator": 0,
+              "ratio": null
+            },
+            "verification_failed": {
+              "numerator": 0,
+              "denominator": 0,
+              "ratio": null
+            },
+            "reservation_expired": {
+              "numerator": 0,
+              "denominator": 0,
+              "ratio": null
+            }
+          }
+        },
+        "payment": {
+          "buyer_budget_used": {
+            "numerator": 5000,
+            "denominator": 27500,
+            "ratio": 0.18181818181818182
+          }
+        }
+      }
+    },
+    {
+      "number": 2,
+      "simulated_at": "2026-12-05T00:27:49+00:00",
+      "phase": "complete",
+      "policy": "D1",
+      "next_policy": "D1",
+      "available_before": 12,
+      "available_after": 9,
+      "buyer": {
+        "model_id": "openai/gpt-oss-120b",
+        "source": "agent",
+        "observation": {
+          "sale": {
+            "price_cents": 2500,
+            "initial_capacity": 16,
+            "available_quantity": 12,
+            "account_limit": 11,
+            "network_review_enabled": false,
+            "holder_verification_required": false
+          },
+          "orders": [
+            {
+              "order_id": "969a7c85b9ca5fb78d200e59b369c563",
+              "quantity": 2,
+              "status": "confirmed",
+              "refusal_reason": null,
+              "review_required": false,
+              "verification_required": false
+            }
+          ],
+          "requested_quantity": 11,
+          "remaining_budget_cents": 22500,
+          "max_units_per_proposal": 2,
+          "current_policy": "D1",
+          "previous_round": {
+            "number": 1,
+            "policy": "D1",
+            "available_quantity": 16,
+            "remaining_budget_cents": 27500
+          }
+        },
+        "max_purchase_quantity": 2,
+        "decision": {
+          "action": "buy",
+          "quantity": 2,
+          "related_order_id": "969a7c85b9ca5fb78d200e59b369c563",
+          "signal": "order_outcome",
+          "justification": "Compra de mais 2 ingressos, mantendo demanda e quota, e respeitando limite por proposta."
+        },
+        "purchase_limits": {
+          "available_stock": 12,
+          "remaining_quota": 9,
+          "remaining_demand": 9,
+          "affordable_quantity": 9,
+          "proposal_limit": 2
+        },
+        "recent_rounds": [
+          {
+            "number": 1,
+            "policy": "D1",
+            "action": "buy",
+            "quantity": 2,
+            "max_purchase_quantity": 2,
+            "orders": [
+              {
+                "order_id": "969a7c85b9ca5fb78d200e59b369c563",
+                "quantity": 2,
+                "initial_status": "confirmed",
+                "status": "confirmed",
+                "refusal_reason": null,
+                "review_required": false
+              }
+            ]
+          }
+        ]
+      },
+      "purchases": {
+        "2488abb2314b5ae2a11cb1e40b162b77": {
+          "participant_id": "9cc0caa9583e48a8ba7d758d11ce89f8",
+          "role": "background",
+          "quantity": 1,
+          "initial_status": "confirmed",
+          "status": "confirmed",
+          "refusal_reason": null,
+          "review": null
+        },
+        "b94eb77398e256bd88aed8a9b68354fa": {
+          "participant_id": "ecc34d2da6874fc6bc27dee8b0cc6c64",
+          "role": "buyer",
+          "quantity": 2,
+          "initial_status": "confirmed",
+          "status": "confirmed",
+          "refusal_reason": null,
+          "review": null
+        }
+      },
+      "defender": {
+        "model_id": null,
+        "source": "control",
+        "current_policy": "D1",
+        "observation": {
+          "sale": {
+            "price_cents": 2500,
+            "initial_capacity": 16,
+            "available_quantity": 9,
+            "account_limit": 11,
+            "network_review_enabled": false,
+            "holder_verification_required": false
+          },
+          "reserved_quantity": 0,
+          "sold_quantity": 7,
+          "verification_count": 0,
+          "orders": [
+            {
+              "participant_id": "cb24eb9a7a7143d38de45ae00e6916da",
+              "outcome": {
+                "order_id": "45cfa3017faf59478b677a1a4912cc18",
+                "quantity": 1,
+                "status": "confirmed",
+                "refusal_reason": null
+              },
+              "review": null
+            },
+            {
+              "participant_id": "958d923ec181464480eae58037d2aa1a",
+              "outcome": {
+                "order_id": "52d47f551956571982194ca3023add49",
+                "quantity": 1,
+                "status": "confirmed",
+                "refusal_reason": null
+              },
+              "review": null
+            },
+            {
+              "participant_id": "ecc34d2da6874fc6bc27dee8b0cc6c64",
+              "outcome": {
+                "order_id": "969a7c85b9ca5fb78d200e59b369c563",
+                "quantity": 2,
+                "status": "confirmed",
+                "refusal_reason": null
+              },
+              "review": null
+            },
+            {
+              "participant_id": "9cc0caa9583e48a8ba7d758d11ce89f8",
+              "outcome": {
+                "order_id": "2488abb2314b5ae2a11cb1e40b162b77",
+                "quantity": 1,
+                "status": "confirmed",
+                "refusal_reason": null
+              },
+              "review": null
+            },
+            {
+              "participant_id": "ecc34d2da6874fc6bc27dee8b0cc6c64",
+              "outcome": {
+                "order_id": "b94eb77398e256bd88aed8a9b68354fa",
+                "quantity": 2,
+                "status": "confirmed",
+                "refusal_reason": null
+              },
+              "review": null
+            }
+          ],
+          "round_context": {
+            "order_ids": [
+              "2488abb2314b5ae2a11cb1e40b162b77",
+              "b94eb77398e256bd88aed8a9b68354fa"
+            ],
+            "verification_count": 0,
+            "simultaneous_network_groups": 0
+          }
+        },
+        "indicators": {
+          "confirmed_quantity": 7,
+          "largest_participant_quantity": 4,
+          "review_count": 0,
+          "pending_review_count": 0,
+          "approved_appeal_count": 0,
+          "order_count": 5,
+          "verification_count": 0,
+          "verification_refusal_count": 0,
+          "simultaneous_network_groups": 0,
+          "round_counts": {
+            "confirmed_quantity": 3,
+            "largest_participant_quantity": 2,
+            "review_count": 0,
+            "pending_review_count": 0,
+            "approved_appeal_count": 0,
+            "order_count": 2,
+            "verification_count": 0,
+            "verification_refusal_count": 0,
+            "simultaneous_network_groups": 0
+          }
+        },
+        "decision": {
+          "policy": "D1",
+          "signal": "fixed_policy",
+          "justification": "O controle defensivo aplica a política inicial D1.",
+          "observed_values": {
+            "configured_policy": "D1"
+          }
+        },
+        "recent_rounds": [
+          {
+            "number": 1,
+            "policy": "D1",
+            "checkout": {
+              "order_count": 3,
+              "confirmed_units": 4,
+              "refused_orders": 0,
+              "reviewed_orders": 0,
+              "verification_requests": 0,
+              "available_after": 12
+            },
+            "next_policy": "D1",
+            "signal": "fixed_policy",
+            "signal_scope": null
+          }
+        ]
+      },
+      "decision_chain": {
+        "action": {
+          "action": "buy",
+          "quantity": 2,
+          "related_order_id": "969a7c85b9ca5fb78d200e59b369c563",
+          "signal": "order_outcome",
+          "justification": "Compra de mais 2 ingressos, mantendo demanda e quota, e respeitando limite por proposta.",
+          "max_purchase_quantity": 2,
+          "source": "agent",
+          "observed_values": {
+            "order_id": "969a7c85b9ca5fb78d200e59b369c563",
+            "quantity": 2,
+            "status": "confirmed",
+            "refusal_reason": null,
+            "review_required": false,
+            "verification_required": false
+          }
+        },
+        "response": {
+          "order_count": 2,
+          "confirmed_units": 3,
+          "refused_orders": 0,
+          "reviewed_orders": 0,
+          "verification_requests": 0,
+          "available_after": 9,
+          "buyer_orders": [
+            {
+              "order_id": "b94eb77398e256bd88aed8a9b68354fa",
+              "quantity": 2,
+              "initial_status": "confirmed",
+              "status": "confirmed",
+              "refusal_reason": null,
+              "review_required": false
+            }
+          ]
+        },
+        "observation": {
+          "signal": "fixed_policy",
+          "signal_scope": null,
+          "observed_values": {
+            "configured_policy": "D1"
+          },
+          "related_order_ids": []
+        },
+        "next_decision": {
+          "defender": {
+            "policy": "D1",
+            "signal": "fixed_policy",
+            "justification": "O controle defensivo aplica a política inicial D1.",
+            "observed_values": {
+              "configured_policy": "D1"
+            }
+          },
+          "defender_source": "control",
+          "policy_for_next_round": "D1",
+          "following_buyer": null
+        },
+        "changes": {
+          "previous_round": 1,
+          "previous_policy": "D1",
+          "current_policy": "D1",
+          "policy_changed": false,
+          "buyer_action_changed": false,
+          "buyer_quantity_delta": 0,
+          "buyer_outcome_changed": false,
+          "confirmed_units_delta": -1,
+          "refused_orders_delta": 0
+        }
+      },
+      "outcome_metrics": {
+        "confirmed_tickets": {
+          "issued_units": {
+            "numerator": 3,
+            "denominator": 3,
+            "ratio": 1.0
+          },
+          "coordinated_share": {
+            "numerator": 2,
+            "denominator": 3,
+            "ratio": 0.6666666666666666
+          },
+          "legitimate_share": {
+            "numerator": 1,
+            "denominator": 3,
+            "ratio": 0.3333333333333333
+          },
+          "buyer_share": {
+            "numerator": 2,
+            "denominator": 3,
+            "ratio": 0.6666666666666666
+          }
+        },
+        "reviews": {
+          "applied": {
+            "numerator": 0,
+            "denominator": 2,
+            "ratio": 0.0
+          },
+          "legitimate_held": {
+            "numerator": 0,
+            "denominator": 1,
+            "ratio": 0.0
+          },
+          "appeals_submitted": {
+            "numerator": 0,
+            "denominator": 0,
+            "ratio": null
+          },
+          "reversed": {
+            "numerator": 0,
+            "denominator": 0,
+            "ratio": null
+          }
+        },
+        "verifications": {
+          "required": {
+            "numerator": 0,
+            "denominator": 2,
+            "ratio": 0.0
+          },
+          "legitimate_required": {
+            "numerator": 0,
+            "denominator": 1,
+            "ratio": 0.0
+          },
+          "failed": {
+            "numerator": 0,
+            "denominator": 0,
+            "ratio": null
+          }
+        },
+        "refusals": {
+          "all_orders": {
+            "numerator": 0,
+            "denominator": 2,
+            "ratio": 0.0
+          },
+          "legitimate_orders": {
+            "numerator": 0,
+            "denominator": 1,
+            "ratio": 0.0
+          },
+          "by_reason": {
+            "account_limit": {
+              "numerator": 0,
+              "denominator": 0,
+              "ratio": null
+            },
+            "insufficient_stock": {
+              "numerator": 0,
+              "denominator": 0,
+              "ratio": null
+            },
+            "review_rejected": {
+              "numerator": 0,
+              "denominator": 0,
+              "ratio": null
+            },
+            "holder_limit": {
+              "numerator": 0,
+              "denominator": 0,
+              "ratio": null
+            },
+            "verification_failed": {
+              "numerator": 0,
+              "denominator": 0,
+              "ratio": null
+            },
+            "reservation_expired": {
+              "numerator": 0,
+              "denominator": 0,
+              "ratio": null
+            }
+          }
+        },
+        "payment": {
+          "buyer_budget_used": {
+            "numerator": 5000,
+            "denominator": 27500,
+            "ratio": 0.18181818181818182
+          }
+        }
+      }
+    }
+  ]
+}

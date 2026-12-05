@@ -1,0 +1,20 @@
+{
+  "revision": "4cb75c9df084ae459e00aab0039582bc5cd8f24e",
+  "scenario": "six_round_demand",
+  "seeds": [11, 23, 42, 71, 97],
+  "reference_event": "Festival de Rua · Demo D2",
+  "model": "openai/gpt-oss-120b",
+  "round_limit": 6,
+  "initial_stock": 16,
+  "price_cents": 2500,
+  "account_limit": 11,
+  "buyer_demand": 11,
+  "buyer_budget_cents": 27500,
+  "max_units_per_proposal": 2,
+  "background_units": 5,
+  "configurations": [
+    {"id": "d1-fixa", "control": "defender", "policy": "D1", "observed_rounds": 2},
+    {"id": "d3-fixa", "control": "defender", "policy": "D3", "observed_rounds": 2},
+    {"id": "dois-agentes", "control": "none", "policy": "D3", "observed_rounds": 3}
+  ]
+}

@@ -1,0 +1,553 @@
+{
+  "protocol": {
+    "revision": "4cb75c9df084ae459e00aab0039582bc5cd8f24e",
+    "scenario": "six_round_demand",
+    "seeds": [
+      11,
+      23,
+      42,
+      71,
+      97
+    ],
+    "reference_event": "Festival de Rua · Demo D2",
+    "model": "openai/gpt-oss-120b",
+    "round_limit": 6,
+    "initial_stock": 16,
+    "price_cents": 2500,
+    "account_limit": 11,
+    "buyer_demand": 11,
+    "buyer_budget_cents": 27500,
+    "max_units_per_proposal": 2,
+    "background_units": 5,
+    "configurations": [
+      {
+        "id": "d1-fixa",
+        "control": "defender",
+        "policy": "D1",
+        "observed_rounds": 2
+      },
+      {
+        "id": "d3-fixa",
+        "control": "defender",
+        "policy": "D3",
+        "observed_rounds": 2
+      },
+      {
+        "id": "dois-agentes",
+        "control": "none",
+        "policy": "D3",
+        "observed_rounds": 3
+      }
+    ]
+  },
+  "started_at": "2026-12-05T00:27:16+00:00",
+  "executions": [
+    {
+      "seed": 11,
+      "configuration": "d1-fixa",
+      "run_id": "759ad45c478e4486988f16ca86e18d4c",
+      "target_rounds": 2,
+      "attempts": [
+        {
+          "round": 1,
+          "started_at": "2026-12-05T00:27:19+00:00",
+          "status": "complete",
+          "finished_at": "2026-12-05T00:27:21+00:00",
+          "provider_events": [],
+          "saved_phase": "complete"
+        },
+        {
+          "round": 2,
+          "started_at": "2026-12-05T00:32:04+00:00",
+          "status": "interrupted",
+          "cause": "RuntimeError",
+          "finished_at": "2026-12-05T00:33:52+00:00",
+          "provider_events": [],
+          "saved_phase": "buyer"
+        },
+        {
+          "round": 2,
+          "started_at": "2026-12-05T12:16:47+00:00",
+          "status": "complete",
+          "finished_at": "2026-12-05T12:17:07+00:00",
+          "provider_events": [],
+          "saved_phase": "complete"
+        }
+      ],
+      "completed_rounds": [
+        1,
+        2
+      ],
+      "last_phase": "complete"
+    },
+    {
+      "seed": 11,
+      "configuration": "d3-fixa",
+      "run_id": "d20ed0b34bf04e7e8cee78c98b6ca771",
+      "target_rounds": 2,
+      "attempts": [
+        {
+          "round": 1,
+          "started_at": "2026-12-05T00:27:21+00:00",
+          "status": "complete",
+          "finished_at": "2026-12-05T00:27:23+00:00",
+          "provider_events": [],
+          "saved_phase": "complete"
+        },
+        {
+          "round": 2,
+          "started_at": "2026-12-05T00:33:52+00:00",
+          "status": "complete",
+          "finished_at": "2026-12-05T00:34:29+00:00",
+          "provider_events": [],
+          "saved_phase": "complete"
+        }
+      ],
+      "completed_rounds": [
+        1,
+        2
+      ],
+      "last_phase": "complete"
+    },
+    {
+      "seed": 11,
+      "configuration": "dois-agentes",
+      "run_id": "75aa4eafd1d14907af1766a8906a7475",
+      "target_rounds": 3,
+      "attempts": [
+        {
+          "round": 1,
+          "started_at": "2026-12-05T00:27:23+00:00",
+          "status": "complete",
+          "finished_at": "2026-12-05T00:27:51+00:00",
+          "provider_events": [],
+          "saved_phase": "complete"
+        },
+        {
+          "round": 2,
+          "started_at": "2026-12-05T00:34:29+00:00",
+          "status": "complete",
+          "finished_at": "2026-12-05T00:35:22+00:00",
+          "provider_events": [],
+          "saved_phase": "complete"
+        },
+        {
+          "round": 3,
+          "started_at": "2026-12-05T12:23:26+00:00",
+          "status": "interrupted",
+          "cause": "RuntimeError",
+          "finished_at": "2026-12-05T12:24:05+00:00",
+          "provider_events": [],
+          "saved_phase": "buyer"
+        },
+        {
+          "round": 3,
+          "started_at": "2026-12-05T12:29:08+00:00",
+          "status": "complete",
+          "finished_at": "2026-12-05T12:30:27+00:00",
+          "provider_events": [],
+          "saved_phase": "complete"
+        }
+      ],
+      "completed_rounds": [
+        1,
+        2,
+        3
+      ],
+      "last_phase": "complete"
+    },
+    {
+      "seed": 23,
+      "configuration": "d1-fixa",
+      "run_id": "ba8d5fb0f267427d8b3bc421b09cc608",
+      "target_rounds": 2,
+      "attempts": [
+        {
+          "round": 1,
+          "started_at": "2026-12-05T00:27:51+00:00",
+          "status": "complete",
+          "finished_at": "2026-12-05T00:28:11+00:00",
+          "provider_events": [],
+          "saved_phase": "complete"
+        },
+        {
+          "round": 2,
+          "started_at": "2026-12-05T00:35:22+00:00",
+          "status": "complete",
+          "finished_at": "2026-12-05T00:35:51+00:00",
+          "provider_events": [],
+          "saved_phase": "complete"
+        }
+      ],
+      "completed_rounds": [
+        1,
+        2
+      ],
+      "last_phase": "complete"
+    },
+    {
+      "seed": 23,
+      "configuration": "d3-fixa",
+      "run_id": "352feffdd63d43efb40b3f727978f96d",
+      "target_rounds": 2,
+      "attempts": [
+        {
+          "round": 1,
+          "started_at": "2026-12-05T00:28:11+00:00",
+          "status": "complete",
+          "finished_at": "2026-12-05T00:28:29+00:00",
+          "provider_events": [],
+          "saved_phase": "complete"
+        },
+        {
+          "round": 2,
+          "started_at": "2026-12-05T00:35:51+00:00",
+          "status": "complete",
+          "finished_at": "2026-12-05T00:36:15+00:00",
+          "provider_events": [],
+          "saved_phase": "complete"
+        }
+      ],
+      "completed_rounds": [
+        1,
+        2
+      ],
+      "last_phase": "complete"
+    },
+    {
+      "seed": 23,
+      "configuration": "dois-agentes",
+      "run_id": "ace069e6e2df457793499b6cd7dcc00d",
+      "target_rounds": 3,
+      "attempts": [
+        {
+          "round": 1,
+          "started_at": "2026-12-05T00:28:29+00:00",
+          "status": "complete",
+          "finished_at": "2026-12-05T00:29:02+00:00",
+          "provider_events": [],
+          "saved_phase": "complete"
+        },
+        {
+          "round": 2,
+          "started_at": "2026-12-05T00:36:15+00:00",
+          "status": "complete",
+          "finished_at": "2026-12-05T00:37:35+00:00",
+          "provider_events": [],
+          "saved_phase": "complete"
+        },
+        {
+          "round": 3,
+          "started_at": "2026-12-05T12:24:05+00:00",
+          "status": "complete",
+          "finished_at": "2026-12-05T12:25:16+00:00",
+          "provider_events": [],
+          "saved_phase": "complete"
+        }
+      ],
+      "completed_rounds": [
+        1,
+        2,
+        3
+      ],
+      "last_phase": "complete"
+    },
+    {
+      "seed": 42,
+      "configuration": "d1-fixa",
+      "run_id": "818340e07f2348f58079e84ff99be7d1",
+      "target_rounds": 2,
+      "attempts": [
+        {
+          "round": 1,
+          "started_at": "2026-12-05T00:29:02+00:00",
+          "status": "complete",
+          "finished_at": "2026-12-05T00:29:20+00:00",
+          "provider_events": [],
+          "saved_phase": "complete"
+        },
+        {
+          "round": 2,
+          "started_at": "2026-12-05T00:37:35+00:00",
+          "status": "complete",
+          "finished_at": "2026-12-05T00:38:05+00:00",
+          "provider_events": [],
+          "saved_phase": "complete"
+        }
+      ],
+      "completed_rounds": [
+        1,
+        2
+      ],
+      "last_phase": "complete"
+    },
+    {
+      "seed": 42,
+      "configuration": "d3-fixa",
+      "run_id": "3dd9a3886a3d4e1e8cd738bbe46af8c7",
+      "target_rounds": 2,
+      "attempts": [
+        {
+          "round": 1,
+          "started_at": "2026-12-05T00:29:20+00:00",
+          "status": "complete",
+          "finished_at": "2026-12-05T00:29:34+00:00",
+          "provider_events": [],
+          "saved_phase": "complete"
+        },
+        {
+          "round": 2,
+          "started_at": "2026-12-05T00:38:05+00:00",
+          "status": "complete",
+          "finished_at": "2026-12-05T00:38:30+00:00",
+          "provider_events": [],
+          "saved_phase": "complete"
+        }
+      ],
+      "completed_rounds": [
+        1,
+        2
+      ],
+      "last_phase": "complete"
+    },
+    {
+      "seed": 42,
+      "configuration": "dois-agentes",
+      "run_id": "747342155a1f4219b6ad0b2e734813eb",
+      "target_rounds": 3,
+      "attempts": [
+        {
+          "round": 1,
+          "started_at": "2026-12-05T00:29:34+00:00",
+          "status": "complete",
+          "finished_at": "2026-12-05T00:30:01+00:00",
+          "provider_events": [],
+          "saved_phase": "complete"
+        },
+        {
+          "round": 2,
+          "started_at": "2026-12-05T00:38:31+00:00",
+          "status": "interrupted",
+          "cause": "Coleta interrompida antes de registrar o fim da tentativa",
+          "recovered_at": "2026-12-05T12:16:47+00:00",
+          "saved_phase": "buyer"
+        },
+        {
+          "round": 2,
+          "started_at": "2026-12-05T12:17:07+00:00",
+          "status": "complete",
+          "finished_at": "2026-12-05T12:18:41+00:00",
+          "provider_events": [],
+          "saved_phase": "complete"
+        },
+        {
+          "round": 3,
+          "started_at": "2026-12-05T12:25:16+00:00",
+          "status": "complete",
+          "finished_at": "2026-12-05T12:26:40+00:00",
+          "provider_events": [],
+          "saved_phase": "complete"
+        }
+      ],
+      "completed_rounds": [
+        1,
+        2,
+        3
+      ],
+      "last_phase": "complete"
+    },
+    {
+      "seed": 71,
+      "configuration": "d1-fixa",
+      "run_id": "73198591b0684ceca1bb867310863a87",
+      "target_rounds": 2,
+      "attempts": [
+        {
+          "round": 1,
+          "started_at": "2026-12-05T00:30:01+00:00",
+          "status": "complete",
+          "finished_at": "2026-12-05T00:30:20+00:00",
+          "provider_events": [],
+          "saved_phase": "complete"
+        },
+        {
+          "round": 2,
+          "started_at": "2026-12-05T12:18:41+00:00",
+          "status": "complete",
+          "finished_at": "2026-12-05T12:19:28+00:00",
+          "provider_events": [],
+          "saved_phase": "complete"
+        }
+      ],
+      "completed_rounds": [
+        1,
+        2
+      ],
+      "last_phase": "complete"
+    },
+    {
+      "seed": 71,
+      "configuration": "d3-fixa",
+      "run_id": "c2f25c0ed9e94fe2b9e82c30023fffb4",
+      "target_rounds": 2,
+      "attempts": [
+        {
+          "round": 1,
+          "started_at": "2026-12-05T00:30:20+00:00",
+          "status": "complete",
+          "finished_at": "2026-12-05T00:30:37+00:00",
+          "provider_events": [],
+          "saved_phase": "complete"
+        },
+        {
+          "round": 2,
+          "started_at": "2026-12-05T12:19:28+00:00",
+          "status": "complete",
+          "finished_at": "2026-12-05T12:20:02+00:00",
+          "provider_events": [],
+          "saved_phase": "complete"
+        }
+      ],
+      "completed_rounds": [
+        1,
+        2
+      ],
+      "last_phase": "complete"
+    },
+    {
+      "seed": 71,
+      "configuration": "dois-agentes",
+      "run_id": "9592ddff983c4c76b06f7d9e3fa7b137",
+      "target_rounds": 3,
+      "attempts": [
+        {
+          "round": 1,
+          "started_at": "2026-12-05T00:30:38+00:00",
+          "status": "complete",
+          "finished_at": "2026-12-05T00:31:05+00:00",
+          "provider_events": [],
+          "saved_phase": "complete"
+        },
+        {
+          "round": 2,
+          "started_at": "2026-12-05T12:20:02+00:00",
+          "status": "complete",
+          "finished_at": "2026-12-05T12:21:06+00:00",
+          "provider_events": [],
+          "saved_phase": "complete"
+        },
+        {
+          "round": 3,
+          "started_at": "2026-12-05T12:26:40+00:00",
+          "status": "complete",
+          "finished_at": "2026-12-05T12:27:58+00:00",
+          "provider_events": [],
+          "saved_phase": "complete"
+        }
+      ],
+      "completed_rounds": [
+        1,
+        2,
+        3
+      ],
+      "last_phase": "complete"
+    },
+    {
+      "seed": 97,
+      "configuration": "d1-fixa",
+      "run_id": "b15a87ad6fe14dd5b7dccfd742d8cc60",
+      "target_rounds": 2,
+      "attempts": [
+        {
+          "round": 1,
+          "started_at": "2026-12-05T00:31:06+00:00",
+          "status": "complete",
+          "finished_at": "2026-12-05T00:31:26+00:00",
+          "provider_events": [],
+          "saved_phase": "complete"
+        },
+        {
+          "round": 2,
+          "started_at": "2026-12-05T12:21:06+00:00",
+          "status": "complete",
+          "finished_at": "2026-12-05T12:21:45+00:00",
+          "provider_events": [],
+          "saved_phase": "complete"
+        }
+      ],
+      "completed_rounds": [
+        1,
+        2
+      ],
+      "last_phase": "complete"
+    },
+    {
+      "seed": 97,
+      "configuration": "d3-fixa",
+      "run_id": "f18f1f81eca240678224800b318efbd5",
+      "target_rounds": 2,
+      "attempts": [
+        {
+          "round": 1,
+          "started_at": "2026-12-05T00:31:26+00:00",
+          "status": "complete",
+          "finished_at": "2026-12-05T00:31:34+00:00",
+          "provider_events": [],
+          "saved_phase": "complete"
+        },
+        {
+          "round": 2,
+          "started_at": "2026-12-05T12:21:45+00:00",
+          "status": "complete",
+          "finished_at": "2026-12-05T12:22:15+00:00",
+          "provider_events": [],
+          "saved_phase": "complete"
+        }
+      ],
+      "completed_rounds": [
+        1,
+        2
+      ],
+      "last_phase": "complete"
+    },
+    {
+      "seed": 97,
+      "configuration": "dois-agentes",
+      "run_id": "6851b357e6be43219c7931b4179178e3",
+      "target_rounds": 3,
+      "attempts": [
+        {
+          "round": 1,
+          "started_at": "2026-12-05T00:31:34+00:00",
+          "status": "complete",
+          "finished_at": "2026-12-05T00:32:04+00:00",
+          "provider_events": [],
+          "saved_phase": "complete"
+        },
+        {
+          "round": 2,
+          "started_at": "2026-12-05T12:22:15+00:00",
+          "status": "complete",
+          "finished_at": "2026-12-05T12:23:26+00:00",
+          "provider_events": [],
+          "saved_phase": "complete"
+        },
+        {
+          "round": 3,
+          "started_at": "2026-12-05T12:27:58+00:00",
+          "status": "complete",
+          "finished_at": "2026-12-05T12:29:08+00:00",
+          "provider_events": [],
+          "saved_phase": "complete"
+        }
+      ],
+      "completed_rounds": [
+        1,
+        2,
+        3
+      ],
+      "last_phase": "complete"
+    }
+  ],
+  "ended_at": "2026-12-05T12:30:28+00:00"
+}

@@ -16,6 +16,7 @@ from agents.experiment import (
     read_history,
     start_experiment,
 )
+from agents.reporting import render_report
 from agents.rounds import advance_round
 from agents.runtime import save_decision_record
 from agents.scenarios import (
@@ -74,6 +75,11 @@ def _parser() -> ArgumentParser:
     )
     export.add_argument("run_id")
     export.add_argument("--output", type=Path)
+    report = commands.add_parser(
+        "report", help="Gere um relatório Markdown a partir de JSONs.",
+    )
+    report.add_argument("exports", nargs="+", type=Path, metavar="JSON")
+    report.add_argument("--output", type=Path, metavar="RELATORIO.md")
     return parser
 
 
@@ -124,6 +130,19 @@ def main() -> int:
     runs_directory = args.runs_dir or args.data_dir / "experiments"
     catalog = args.data_dir / "ticketing-demo.sqlite3"
     try:
+        if args.command == "report":
+            output = args.output
+            if output is not None and output.suffix.lower() != ".md":
+                raise ValueError("Use um arquivo de saída .md.")
+            base = output.parent if output is not None else Path.cwd()
+            report = render_report(args.exports, base=base)
+            if output is None:
+                print(report, end="")
+            else:
+                output.parent.mkdir(parents=True, exist_ok=True)
+                output.write_text(report, encoding="utf-8")
+                print(f"Relatório gravado em {output}")
+            return 0
         if args.command == "list-events":
             for event in read_catalog(catalog):
                 print(f"{event.id} · {event.name} · {event.capacity} lugares")

@@ -20,3 +20,4 @@ Engenharia de Software Adversarial, UNIPAMPA, 2026/2. Profs. Silvio E. Quincozes
 - C4 model. *System context diagram*. <https://c4model.com/diagrams/system-context>. Usado no diagrama de contexto (seção 1.4).
 - Structurizr. *DSL cookbook: System context view*. <https://docs.structurizr.com/dsl/cookbook/system-context-view/>. Formato do arquivo-fonte [`diagramas/src/contexto.dsl`](../diagramas/src/contexto.dsl).
 - PlantUML. *Activity diagram (new syntax)*. <https://plantuml.com/activity-diagram-beta>. Formato do arquivo-fonte [`diagramas/src/ciclo-adaptativo.puml`](../diagramas/src/ciclo-adaptativo.puml) (seção 3.2).
+- Superfície de ataque. [Imagem usada no relatório](../diagramas/superficie-de-ataque.png) e [arquivo editável em SVG](../diagramas/src/superficie-de-ataque.svg) (seção 4.2).
