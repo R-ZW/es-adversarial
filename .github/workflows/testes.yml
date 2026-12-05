@@ -28,3 +28,33 @@ jobs:
 
       - name: Executar os testes
         run: uv run python -m unittest -v
+
+  bilheteria:
+    name: Inicialização da bilheteria
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Baixar o repositório
+        uses: actions/checkout@v7
+
+      - name: Instalar o uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+
+      - name: Instalar as dependências do lockfile
+        run: uv sync --locked
+
+      - name: Subir a bilheteria em modo demo e abrir o catálogo
+        run: |
+          uv run python src/web.py --mode demo --data-dir "$RUNNER_TEMP/dados" &
+          for tentativa in $(seq 30); do
+            if curl --silent --fail --output "$RUNNER_TEMP/catalogo.html" \
+                http://127.0.0.1:8000/; then
+              grep --quiet "Carregar exemplos" "$RUNNER_TEMP/catalogo.html"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "A bilheteria não respondeu em 30 segundos."
+          exit 1
