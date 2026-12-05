@@ -26,8 +26,23 @@ jobs:
       - name: Instalar as dependências do lockfile
         run: uv sync --locked
 
-      - name: Executar os testes
-        run: uv run python -m unittest -v
+      - name: Executar os testes e medir a cobertura
+        run: uv run --with coverage coverage run --source=src -m unittest -v
+
+      - name: Resumir a cobertura
+        run: |
+          uv run --with coverage coverage report --skip-empty
+          uv run --with coverage coverage report --skip-empty \
+            --format=markdown >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Gerar o relatório HTML da cobertura
+        run: uv run --with coverage coverage html --skip-empty
+
+      - name: Publicar o relatório da cobertura
+        uses: actions/upload-artifact@v7
+        with:
+          name: cobertura
+          path: htmlcov/
 
   bilheteria:
     name: Inicialização da bilheteria
