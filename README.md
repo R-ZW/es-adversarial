@@ -15,8 +15,9 @@
 ## 📚 Documentação e equipe
 
 #### **Vídeo de apresentação do Trabalho 1:** [https://youtu.be/FkPnhqetj9w](https://youtu.be/FkPnhqetj9w)
-#### **Vídeo de apresentação do Trabalho 2**: [...](...)
+#### **Vídeo de apresentação do Trabalho 2**: [https://youtu.be/HXXryZqq8BU](https://youtu.be/HXXryZqq8BU)
 #### **Slides da apresentação do Trabalho 1:** [Abrir PDF](docs/slides/T1%20-%20An%C3%A1lise%20de%20um%20Sistema%20Aversarial.pdf)
+#### **Slides da apresentação do Trabalho 2:** [Abrir PDF](docs/slides/T2%20-%20Implementação%20de%20um%20Sistema%20Adversarial%20com%20Agentes.pdf)
 
 
 | Link | Conteúdo |
